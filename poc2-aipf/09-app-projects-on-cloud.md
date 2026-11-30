@@ -225,8 +225,12 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
   /login, rồi lưu `.credentials.json` vào secret `CLAUDE_REMOTE_LOGIN` (không in ra). Refresh token chỉ dùng được
   một lần, nên phiên ghi login mới về D1 (mã hoá) và mỗi deployment chỉ chạy một phiên Remote Control một lúc.
   `aipf.sh remote remove` xoá secret.
-- Phiên chạy `bypassPermissions` (chủ dự án đã chọn): không hỏi trước mỗi lệnh. Giới hạn là container, git proxy và
-  phạm vi của MCP server.
+- Phiên chạy `bypassPermissions` (chủ dự án đã chọn): không hỏi trước mỗi lệnh. Container, git proxy và
+  phạm vi của MCP server giới hạn những gì agent sửa được.
+- **Rủi ro đã được chủ dự án chấp nhận (2026-11-30):** các giới hạn trên không bảo vệ login. Agent chạy cùng user với
+  CLI nên đọc được `.credentials.json` (cả refresh token), và container có internet; một prompt injection (web,
+  dependency, nội dung Jira) có thể gửi token ra ngoài. Log và transcript được che token, nhưng việc che không chặn
+  được chuyện gửi ra ngoài. Nếu nghi ngờ: đăng xuất login đó ở claude.ai, rồi `aipf.sh remote remove`.
 - **Chưa chạy thử trên deployment nào.** Cần login, `aipf.sh deploy`, rồi một run thử.
 
 ## 6. Chờ chủ dự án
