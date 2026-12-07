@@ -4,6 +4,8 @@ A project knowledge assistant in the spirit of NotebookLM, for a project team (b
 
 Documents: [docs/01-executive-overview.md](docs/01-executive-overview.md) for leadership (problem, solution, how it is built, cost), [CONCEPT.md](CONCEPT.md) for the concept (what it does, how it works, what was verified, limits, comparison with Atlassian Rovo), and [docs/02-engineering-guide.md](docs/02-engineering-guide.md) for engineers (detailed architecture, AWS resources, permissions). [docs/04-cost-estimate.md](docs/04-cost-estimate.md) holds the cost estimate. This file is the engineers' quick reference and holds the test results.
 
+**Taking it over?** Start with [HANDOVER.md](HANDOVER.md).
+
 **To build it in your own environment**, with your own Atlassian site and AWS project, follow the [engineering guide](docs/02-engineering-guide.md), section 7. Nothing in the code names a site, an AWS project or a Region. The PoC's results below were measured on invented test content.
 
 ## Layout
