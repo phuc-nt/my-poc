@@ -8,6 +8,7 @@ Reusable packages built from the PoCs, released as zip files on the repository's
 | Kit | Version | From | What it is |
 |---|---|---|---|
 | [api-test-agent-kit](api-test-agent-kit/KIT.md) | 1.0.0 | PoC 4 | A Playwright Test API suite with the rules, skills, test-case catalogue and tooling that let a coding agent set up, write, maintain and sync API tests |
+| [project-notebook-kit](project-notebook-kit/KIT.md) | 1.0.0 | PoC 3 | The complete source and documents of Project Notebook: a project knowledge assistant on Bedrock Managed Knowledge Bases for Confluence, Jira, attachments and code documentation, with a web UI and an MCP server |
 
 ## Names and versions
 

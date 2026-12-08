@@ -1,0 +1,12 @@
+{
+  "name": "project-notebook-kit",
+  "version": "1.0.0",
+  "title": "Project Notebook kit",
+  "summary": "The complete source and documents of Project Notebook (PoC 3): a project knowledge assistant on Amazon Bedrock Managed Knowledge Bases that answers from Confluence, Jira, their attachments and code documentation, with a web UI and an MCP server.",
+  "include": [
+    { "from": "kits/project-notebook-kit/KIT.md", "to": "KIT.md" },
+    { "from": "kits/project-notebook-kit/CHANGELOG.md", "to": "CHANGELOG.md" },
+    { "from": "poc3-project-notebook", "to": "poc3-project-notebook" }
+  ],
+  "versionFiles": ["VERSION"]
+}
