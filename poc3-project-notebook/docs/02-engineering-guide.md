@@ -18,11 +18,11 @@ How to read it:
 
 ## 1. The system in brief
 
-The Project Notebook answers questions from a team's Confluence pages, Jira issues and the files attached to them. People use it in a web UI; coding agents such as Claude Code and Kiro use it through an MCP server. It only reads Confluence and Jira.
+The Project Notebook answers questions from a team's Confluence pages, Jira issues and the files attached to them. People use it in a web UI; coding agents such as Claude Code and Kiro use it through an MCP server. It can also answer from code documentation that a pipeline generates from many repositories, with a dependency graph between them ([05-code-docs-source.md](05-code-docs-source.md)). It only reads Confluence and Jira.
 
 Three ideas carry the design:
 
-- **A source is the unit of everything.** A source is one Confluence space, or one group of Jira projects, held as one data source of a knowledge base. Syncing, monitoring and access are all per source: a person's grants are a list of data source ids.
+- **A source is the unit of everything.** A source is one Confluence space, one group of Jira projects, or the code documentation of one group of repositories, held as one data source of a knowledge base. Syncing, monitoring and access are all per source: a person's grants are a list of data source ids.
 - **Amazon Bedrock Managed Knowledge Bases hold the searchable copy.** AWS parses, embeds and indexes the documents. The app adds what the managed service does not do: a sync for Jira, a full-text copy of attached files it reads poorly, and the access rules.
 - **One set of reading tools serves every client.** The web UI's agent and research modes and the MCP server run the same code, under the same access checks.
 
@@ -104,8 +104,9 @@ flowchart LR
 | Sync monitor | One Lambda function, run every 15 minutes. It fills what the managed connector does not, and records the state of every source (section 2.2) | [src/monitor/handler.mjs](../src/monitor/handler.mjs) |
 | Search | `Retrieve`, `AgenticRetrieveStream` and `GetDocumentContent` on the knowledge bases | [src/lib/kb.mjs](../src/lib/kb.mjs) |
 | Chat and studio | The four chat modes, the six studio outputs and the source guide | [src/lib/answer.mjs](../src/lib/answer.mjs), [src/lib/agent.mjs](../src/lib/agent.mjs), [src/lib/research.mjs](../src/lib/research.mjs), [src/lib/studio.mjs](../src/lib/studio.mjs) |
-| Models | A model named `claude-*` is called through the Claude API with the Anthropic SDK; any other name is an Amazon Bedrock model in the Region | [src/lib/claude.mjs](../src/lib/claude.mjs), [src/lib/llm.mjs](../src/lib/llm.mjs) |
-| Reading tools | The six tools that agent mode, research mode and the MCP server share | [src/lib/tools.mjs](../src/lib/tools.mjs), [src/lib/jira.mjs](../src/lib/jira.mjs), [src/lib/tables.mjs](../src/lib/tables.mjs) |
+| Models | A model named `claude-*` is called through the Claude API with the Anthropic SDK, or through OpenRouter when the key secret names it (section 3.1); any other name is an Amazon Bedrock model in the Region | [src/lib/claude.mjs](../src/lib/claude.mjs), [src/lib/llm.mjs](../src/lib/llm.mjs) |
+| Reading tools | The seven tools that agent mode, research mode and the MCP server share | [src/lib/tools.mjs](../src/lib/tools.mjs), [src/lib/jira.mjs](../src/lib/jira.mjs), [src/lib/tables.mjs](../src/lib/tables.mjs), [src/lib/repos.mjs](../src/lib/repos.mjs) |
+| Code documentation | The sync of the files a documentation pipeline leaves in the data bucket, and the dependency graph walk | [src/lib/repos.mjs](../src/lib/repos.mjs) |
 | MCP server | Streamable HTTP without sessions | [src/lib/mcp.mjs](../src/lib/mcp.mjs) |
 | Auth and access | Tokens, grants, and the page and issue restrictions (section 2.4) | [src/lib/auth.mjs](../src/lib/auth.mjs), [src/lib/acl.mjs](../src/lib/acl.mjs), [src/lib/restrictions.mjs](../src/lib/restrictions.mjs), [src/lib/permissions.mjs](../src/lib/permissions.mjs) |
 | Confluence and Jira clients | REST calls for document lists, the Jira sync, restrictions and the permission import | [src/lib/connectors.mjs](../src/lib/connectors.mjs), [src/lib/jira.mjs](../src/lib/jira.mjs) |
@@ -115,13 +116,14 @@ flowchart LR
 
 ### 2.2 How content gets in
 
-Content reaches the knowledge bases on three paths.
+Content reaches the knowledge bases on four paths.
 
 | Path | What it carries | Who runs it | How often |
 |---|---|---|---|
 | Managed Confluence connector | Pages, blog posts and their attachments of a Confluence source | Bedrock, in a data source `confluence-*` | Daily, on the connector's schedule; an admin can start a sync at once |
 | Jira sync | Issues and their attachments of a Jira source | The monitor, into a data source `jira-*` of type `CUSTOM` | Every 15 minutes |
 | Text documents | A full-text copy of attached files the managed parser reads poorly | The monitor, into `CUSTOM` data sources | Every 15 minutes |
+| Code documentation | Markdown files and the dependency graph that a documentation pipeline writes to the data bucket, listed in one manifest per source | The monitor, into data sources `repos-*` of type `CUSTOM` | Every 15 minutes; an admin can start a sync at once |
 
 **Jira sync.** The PoC found no managed Jira connector to use, so a Jira source is a data source of type `CUSTOM` that the monitor fills ([jira.mjs](../src/lib/jira.mjs)):
 
@@ -129,6 +131,8 @@ Content reaches the knowledge bases on three paths.
 - One document per attachment. The file is copied to `jira/` in the data bucket and sent by its S3 location, so the managed parser reads it like any other file.
 - Document ids are the Jira links, so a citation opens the issue or the file.
 - A run reads the issues changed since the last run, and all of them once a day. It sends new and changed issues and attachments with `IngestKnowledgeBaseDocuments`, skips what has not changed, and removes the documents of deleted issues and attachments with `DeleteKnowledgeBaseDocuments`.
+
+**Code documentation.** The pipeline writes `repos/`, `graph/` and `manifests/<source>.json` to the data bucket. The monitor compares the manifest with what it sent before, by `sha256`, sends the new and changed files by S3 location, and deletes what the manifest no longer lists. The layout, the manifest and the sync are in [05-code-docs-source.md](05-code-docs-source.md).
 
 **Text documents (the step before the knowledge base).** A managed knowledge base has no parser setting. Its parser kept about half the words of a Vietnamese pptx, docx, doc or pdf, and no speaker notes. So for each attachment of those formats, for xlsx, and for scans and pictures, the monitor makes a second document ([prepare.mjs](../src/lib/prepare.mjs), [extract.mjs](../src/lib/extract.mjs)):
 
@@ -145,7 +149,7 @@ Content reaches the knowledge bases on three paths.
 2. Runs the Jira sync for each Jira source and writes the run to DynamoDB like a sync job. An admin's "sync now" on a Jira source starts this step at once.
 3. Writes the new jobs of each Confluence source and their statistics to DynamoDB, for the sync page.
 4. When a Confluence source's latest job has changed, refreshes the source's document list from Confluence, and reads the job's failed documents and their reasons from the knowledge base application logs.
-5. Makes the text documents of new and changed Confluence attachments.
+5. Makes the text documents of new and changed Confluence attachments, and syncs each code documentation source from its manifest.
 6. Publishes `SyncAgeHours` and `DocumentsIndexed` per source, and `SyncAgeHoursMax`, `JobFailedTotal` and `DocumentsFailedTotal` overall, in the namespace `Poc3Kb`.
 7. Rebuilds the index of restricted pages and issues of every source (section 2.4).
 8. Once a day, runs the permission import (section 2.4).
@@ -158,7 +162,7 @@ Every chat request is `POST /api/chat`, streamed as server-sent events. The mode
 |---|---|---|---|
 | Fast | The app: one search, one answer | `Retrieve`, 8 passages by default | Direct questions |
 | Deep | The knowledge base's own planner | `AgenticRetrieveStream` | Questions that need several searches |
-| Agent | The model, with the six reading tools | Any tool, in a loop | Questions that need lists, whole documents or exact counts |
+| Agent | The model, with the seven reading tools | Any tool, in a loop | Questions that need lists, whole documents or exact counts |
 | Research | The model, per section of a report | Any tool, one loop per section | A report on a topic |
 
 Chat, studio and agent mode each have a model setting; all three default to Claude Sonnet 5.5 through the Claude API. Fast and deep mode also run on a Bedrock model in the Region. Agent and research mode need tool use through the Claude API; with a Bedrock model set as `AgentModel` they answer with an error that says so.
@@ -200,7 +204,7 @@ sequenceDiagram
   participant K as Knowledge bases, Jira
   U->>L: question, notebook, mode "agent"
   loop until the model answers (8 rounds, 24 tool calls, 3 minutes at most)
-    L->>M: the conversation so far, with the six tools
+    L->>M: the conversation so far, with the seven tools
     M-->>L: tool calls, or the answer
     L-->>U: event "step" per tool call
     L->>K: search, list, read or compute, within the notebook's granted sources
@@ -225,8 +229,9 @@ sequenceDiagram
 | `get_document` | The text of one document |
 | `query_jira` | A JQL query run in Jira at that moment, kept inside the projects of the person's Jira sources: the exact total, counts per status, assignee, priority, type, version or label, and the rows |
 | `query_table` | Filter, count, sum, average, minimum, maximum and group on a table of one document: a spreadsheet, a CSV file, a table of a page or of a Word or PDF file |
+| `query_dependencies` | The services that depend on one service, or that it depends on, up to five hops, read from the dependency graph `graph/edges.csv` of the code documentation sources the person may read |
 
-The last two compute instead of retrieve. Their results are numbered and cited like documents; the web UI shows them as computed results, and a Jira query opens in Jira with the same JQL.
+The last three compute instead of retrieve. Their results are numbered and cited like documents; the web UI shows them as computed results, and a Jira query opens in Jira with the same JQL.
 
 **Research mode** writes a report instead of an answer, in three stages inside one request ([research.mjs](../src/lib/research.mjs)):
 
@@ -238,7 +243,7 @@ The `done` event carries the report in Markdown and its statistics: sections, mo
 
 **Studio and source guide.** Studio runs four searches over the notebook's sources, writes one of six outputs with the studio model and saves it as a note. The source guide reads one document with `GetDocumentContent` and is cached per document.
 
-**MCP.** Clients post JSON-RPC to `/mcp` with `Authorization: Bearer` and a personal access token. The API looks up the token by its SHA-256 hash, finds the owner, and runs the tool within the owner's grants. The server offers eight tools: the six reading tools, `ask` (an answer with citations) and `list_notebooks`.
+**MCP.** Clients post JSON-RPC to `/mcp` with `Authorization: Bearer` and a personal access token. The API looks up the token by its SHA-256 hash, finds the owner, and runs the tool within the owner's grants. The server offers nine tools: the seven reading tools, `ask` (an answer with citations) and `list_notebooks`.
 
 ### 2.4 Access model
 
@@ -320,12 +325,13 @@ One DynamoDB table, `poc3-kb-app`, holds all app data. It is on-demand and encry
 | Bedrock knowledge base | `poc3-kb`, `poc3-kb-<name>` (as `sources.json` names them) | The managed index. Up to five data sources each |
 | Bedrock data source | `confluence-*`, one per Confluence entry of `sources.json` | The managed Confluence connector with a daily sync schedule. It crawls pages, blog posts and their attachments |
 | Bedrock data source | `jira-*`, one per Jira entry | Type `CUSTOM`, no schedule. Filled by the monitor |
+| Bedrock data source | `repos-*`, one per code documentation entry | Type `CUSTOM`, no schedule. Filled by the monitor from the pipeline's manifest |
 | Bedrock data source | `<name>-text`, for a Confluence entry with `"text": true` | Type `CUSTOM`. Holds the text documents of the source's attachments. It counts toward the five data sources of its knowledge base |
 | IAM role | `poc3-kb-role` | The knowledge bases' service role (section 4.1) |
-| S3 bucket | `poc3-kb-data-<account>-<region>` | The copies of Jira attachments and their text documents (`jira/`), the text documents of Confluence attachments (`text/`) and the Lambda code zips (`code/`). Public access is blocked, and the bucket is encrypted |
+| S3 bucket | `poc3-kb-data-<account>-<region>` | The copies of Jira attachments and their text documents (`jira/`), the text documents of Confluence attachments (`text/`), the code documentation that a pipeline writes (`repos/`, `graph/`, `manifests/`) and the Lambda code zips (`code/`). Public access is blocked, and the bucket is encrypted |
 | Secrets Manager secret | `poc3-kb/confluence` | The Confluence site, account and API token, for the managed connector |
 | Secrets Manager secret | `poc3-kb/graph` | The app's own copy of the Confluence and Jira sites, accounts and API tokens, and each Jira source's projects. The two functions use it for document lists, the Jira sync, restrictions and the permission import |
-| Secrets Manager secret | `poc3-kb/anthropic` (created by `node infra/deploy.mjs claude-key`) | The Claude API key, as `{ "apiKey": "..." }`. Only the API function reads it. The command asks for the key without showing it, checks it against the API and stores it; the key is in no file and no log |
+| Secrets Manager secret | `poc3-kb/anthropic` (created by `node infra/deploy.mjs claude-key`) | The Claude API key, as `{ "apiKey": "..." }`. Only the API function reads it. The command asks for the key without showing it, checks it against the API and stores it; the key is in no file and no log. For a test without a Claude API key, `node infra/deploy.mjs openrouter-key` stores an OpenRouter key in the same secret with OpenRouter's address, and the app calls the same models through OpenRouter |
 | CloudWatch log group | `/aws/vendedlogs/bedrock/poc3-kb` | The knowledge bases' application logs, kept for 30 days |
 | CloudWatch Logs delivery | Destination `poc3-kb-logs`, one source per knowledge base (`<kb>-logs`), one delivery each | Sends each knowledge base's `APPLICATION_LOGS` to the log group above |
 
@@ -386,6 +392,8 @@ The role trusts `bedrock.amazonaws.com`, limited to this account and to knowledg
 | `bedrock:StartIngestionJob` | `knowledge-base/*` | ✓ | ✓ | The admin's "sync now" (API). `IngestKnowledgeBaseDocuments` is refused without it (monitor) |
 | `bedrock:IngestKnowledgeBaseDocuments`, `DeleteKnowledgeBaseDocuments`, `GetKnowledgeBaseDocuments` | `knowledge-base/*` | | ✓ | The Jira sync and the text documents |
 | `s3:PutObject`, `s3:DeleteObject` | `jira/*` and `text/*` in the data bucket | | ✓ | The copies of Jira attachments and the text documents |
+| `s3:GetObject` | `manifests/*` in the data bucket | | ✓ | The code documentation manifests. The monitor never writes the pipeline's files |
+| `s3:ListBucket` | The data bucket, with the condition prefix `manifests/*` | | ✓ | A manifest not written yet reads as missing, not as refused |
 | `bedrock:InvokeModel` | The one foundation model named by `ReadModel`, in the Region | | ✓ | Reading pictures and scanned pages for the text documents |
 | `bedrock:InvokeModel`, `InvokeModelWithResponseStream` | Foundation models in the Region, the `au.anthropic.*` inference profiles (section 3.3), and `anthropic.*` foundation models behind them | ✓ | | Chat, deep mode and studio, when a Bedrock model is set |
 | `lambda:InvokeFunction` | The monitor function | ✓ | | "Sync now" on a Jira source |
@@ -460,7 +468,7 @@ Nothing in the code names a site, an AWS project or a Region. Everything specifi
 |---|---|
 | An AWS project and Region | A Region where Amazon Bedrock Managed Knowledge Bases and their Confluence connector are offered, and where a model with image input is served for the reader (section 3.3). Check the Bedrock documentation for your Region before you start. The deployer's permissions are in section 5 |
 | A Confluence Cloud and Jira Cloud site | An account that reads the chosen spaces and projects, and its API token (section 6) |
-| A Claude API key | From a Claude Console workspace, for chat, studio, agent and research mode. Without one, set the model settings to Bedrock model ids of your Region; agent and research mode are then not available |
+| A Claude API key | From a Claude Console workspace, for chat, studio, agent and research mode. For a test, an OpenRouter key works too (section 3.1). Without one, set the model settings to Bedrock model ids of your Region; agent and research mode are then not available |
 | Tools on the deployer's machine | Node.js 22 and the AWS CLI v2, signed in to the project. Python 3 only for the attachment test's files |
 
 ### 7.2 Settings
@@ -508,6 +516,9 @@ Replace the entries of [infra/sources.json](../infra/sources.json) with your own
   ],
   "jira": [
     { "name": "jira-<name>", "kb": "poc3-kb", "title": "<shown to users>", "projects": ["<PROJECT_KEY>"] }
+  ],
+  "repos": [
+    { "name": "repos-<name>", "kb": "poc3-kb-code", "title": "<shown to users>" }
   ]
 }
 ```
@@ -518,6 +529,7 @@ Replace the entries of [infra/sources.json](../infra/sources.json) with your own
 | `kb` | The knowledge base that holds the source: `poc3-kb` or `poc3-kb-<name>`. The app finds knowledge bases by this prefix |
 | `title` | The name people see in the web UI |
 | `text` (Confluence) | `true` adds the data source `<name>-text` for the text documents of the source's attachments (section 2.2) |
+| `repos` | Code documentation sources. The name must start with `repos`, and the pipeline writes `manifests/<name>.json`. Optional; without a manifest the monitor logs a warning and changes nothing ([05-code-docs-source.md](05-code-docs-source.md)) |
 | `spaces`, `projects` | Space keys or project keys. An entry `$NAME` is replaced by the comma-separated values of the environment variable `NAME` |
 
 - A knowledge base holds at most five data sources. A Confluence source with `"text": true` uses two of them.
@@ -533,7 +545,7 @@ All commands run from the `poc3-project-notebook/` folder, in this order:
 | 2 | `node infra/kb.mjs up` | Data bucket, service role, two secrets, knowledge bases, data sources (waits until each is `AVAILABLE`), log delivery. It is safe to re-run: existing resources are updated, and a data source that `sources.json` no longer names, or that moved to another knowledge base, is removed with its indexed data | A few minutes |
 | 3 | `node infra/kb.mjs sync` | Starts the first ingestion of every Confluence source. Later syncs run daily on the connector's schedule. A Jira source is synced by the monitor (step 7, then every 15 minutes) | Depends on the volume; follow it with step 4 |
 | 4 | `node infra/kb.mjs status` | Each source's last job, with documents scanned, indexed, failed and deleted. `node infra/kb.mjs wait` waits until no sync is running, then prints the same | seconds |
-| 5 | `node infra/deploy.mjs claude-key` | Asks for the Claude API key without showing it, checks it against the API and saves it in the secret `poc3-kb/anthropic`. Needed once, and again to replace the key. Skip it when every model setting names a Bedrock model | seconds |
+| 5 | `node infra/deploy.mjs claude-key` | Asks for the Claude API key without showing it, checks it against the API and saves it in the secret `poc3-kb/anthropic`. Needed once, and again to replace the key. `node infra/deploy.mjs openrouter-key` does the same with an OpenRouter key. Skip it when every model setting names a Bedrock model | seconds |
 | 6 | `node infra/deploy.mjs up` | Bundles the two functions ([scripts/build.mjs](../scripts/build.mjs)), uploads the zips by content hash, creates the origin secret once, deploys the stack, publishes the web UI with its `config.json`, and invalidates CloudFront. The site address is written to `infra/deploy.local.json` | 5 to 15 min the first time (CloudFront) |
 | 7 | `node infra/deploy.mjs monitor` | Runs the monitor once, so the Jira sources, the text documents, the restriction index, the sync page and the metrics are filled at once | 1 min or more, by volume |
 
@@ -558,6 +570,7 @@ The scripts under `scripts/` were written against the PoC's own sources and inve
 | [scripts/attach-fixtures.mjs](../scripts/attach-fixtures.mjs), [scripts/attach-test.mjs](../scripts/attach-test.mjs) | The fixtures are portable: `eval/attachments/make.py` builds 23 invented files, and `attach-fixtures.mjs up` writes three issues, two pages and a blog post to your site (`down` removes them). Both scripts look up the PoC's source names | Set the source names at the top of the two scripts and `JIRA_PROJECT_KEY`. Use a test space and a test project: this is the only script that writes to Confluence and Jira |
 | [scripts/restrict-test.mjs](../scripts/restrict-test.mjs) | Names one PoC source and one of its pages | Point it at a page of your own. On a site with page restrictions and issue security it can also cover the part the PoC could not test (section 9) |
 | [scripts/eval.mjs](../scripts/eval.mjs), [scripts/compare.mjs](../scripts/compare.mjs) | Read a question file that is not in this repository | Set `POC3_QUESTIONS` to your own `questions.json`, written for your documents (the fields each script reads are at its top), and the source names inside the scripts |
+| [scripts/repos-fixtures.mjs](../scripts/repos-fixtures.mjs), [scripts/repos-test.mjs](../scripts/repos-test.mjs) | Generate 150 invented repositories and their graph, play the pipeline by copying them to the data bucket, and ask 26 questions with known answers. They use the PoC's `repos-*` source names | Works anywhere with the same `repos` entries. `repos-test.mjs down` empties the manifests and removes the files. Your real pipeline replaces the upload step |
 | [scripts/preprocess-lab.mjs](../scripts/preprocess-lab.mjs) | Uses the files of `eval/attachments/` in a data source of its own in `poc3-kb` | Works anywhere; `down` removes its data source |
 
 ### 7.7 Changes
@@ -643,7 +656,7 @@ Measured costs per request are in [CONCEPT.md](../CONCEPT.md), section 8, and th
 
 | Topic | Detail |
 |---|---|
-| Claude API | With a `claude-*` model, the question, the notebook's recent messages and the passages and documents the answer reads go to the Claude API, outside the project's Region and outside AWS. Indexing, search and the store stay in the Region. Setting the three model settings to a Bedrock model id keeps the answers in the Region too, without agent and research mode |
+| Claude API | With a `claude-*` model, the question, the notebook's recent messages and the passages and documents the answer reads go to the Claude API, outside the project's Region and outside AWS. Indexing, search and the store stay in the Region. Setting the three model settings to a Bedrock model id keeps the answers in the Region too, without agent and research mode. With an OpenRouter key, the same content goes to OpenRouter and from there to the model provider |
 | Text documents | For this step a file's content leaves the knowledge base's own path: it is read in the monitor function and, for a picture or scan, by the reader model in the Region, which also reads the pictures inside the file |
 | Question log | Admins can read every question asked in the web UI on the quality page. The log stores no name or email, but a question's own words can point to a person, and the saved answer in the asker's notebook keeps the reference to its log item (that is how a vote reaches it). Questions through MCP are not logged. Items expire after 180 days |
 

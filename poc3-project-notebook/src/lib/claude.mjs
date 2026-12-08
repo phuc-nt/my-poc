@@ -1,6 +1,8 @@
 // Claude through the Claude API (the Anthropic SDK), for the models named claude-*. The API key is in the secret
 // poc3-kb/anthropic ({ "apiKey": "..." }), read once per function instance and never logged; a local run may set
 // ANTHROPIC_API_KEY instead.
+// The secret may instead name a gateway with the same Messages API, { "apiKey", "baseURL", "gateway": "openrouter" }
+// (node infra/deploy.mjs openrouter-key): the same models, called by the gateway's names (gatewayModel).
 //
 // Claude Sonnet 5.5 rules that shape the requests here: thinking is adaptive (never disabled, no budget), there is
 // no temperature, tool_choice is auto or none (a forced call is refused), and thinking counts toward max_tokens.
@@ -25,22 +27,31 @@ export class ClaudeKeyMissing extends Error {
   }
 }
 
+// claude-sonnet-5-5 is anthropic/claude-sonnet-5.5 on OpenRouter.
+export const gatewayModel = (model, gateway) => (gateway === 'openrouter' ? `anthropic/${model.replace(/-(\d+)-(\d+)$/, '-$1.$2')}` : model);
+
 let client;
+let gateway = null;
+// The client for a key: the Claude API's, or a gateway's, which takes the key as a bearer token.
+export function clientFor({ apiKey, baseURL }) {
+  return baseURL ? new Anthropic({ apiKey: null, authToken: apiKey, baseURL, maxRetries: 3 }) : new Anthropic({ apiKey, maxRetries: 3 });
+}
 async function api() {
   if (client) return client;
-  let apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
+  let secret = { apiKey: process.env.ANTHROPIC_API_KEY };
+  if (!secret.apiKey) {
     try {
       const sm = new SecretsManagerClient({ region: config.region });
       const value = (await sm.send(new GetSecretValueCommand({ SecretId: config.anthropicSecret }))).SecretString || '';
-      apiKey = value.trim().startsWith('{') ? JSON.parse(value).apiKey : value.trim();
+      secret = value.trim().startsWith('{') ? JSON.parse(value) : { apiKey: value.trim() };
     } catch (error) {
       if (error.name === 'ResourceNotFoundException') throw new ClaudeKeyMissing();
       throw error;
     }
   }
-  if (!apiKey) throw new ClaudeKeyMissing();
-  client = new Anthropic({ apiKey, maxRetries: 3 });
+  if (!secret.apiKey) throw new ClaudeKeyMissing();
+  gateway = secret.baseURL ? secret.gateway || 'gateway' : null;
+  client = clientFor(secret);
   return client;
 }
 
@@ -64,9 +75,10 @@ function tokens(usage) {
   return { input: Math.round(input), output: usage.output_tokens || 0, cached: usage.cache_read_input_tokens || 0 };
 }
 
-function request({ model, system, messages, tools, toolChoice, maxTokens, effort }) {
+// The request body. Through a gateway: the gateway's model name, and no beta of the Claude API (the fallback).
+export function request({ model, system, messages, tools, toolChoice, maxTokens, effort }, via = gateway) {
   return {
-    model,
+    model: gatewayModel(model, via),
     max_tokens: maxTokens,
     system,
     messages,
@@ -74,7 +86,7 @@ function request({ model, system, messages, tools, toolChoice, maxTokens, effort
     output_config: { effort },
     // Caches the prefix up to the last block: each round of a tool loop re-reads the earlier rounds at a twentieth of the price.
     cache_control: { type: 'ephemeral' },
-    ...FALLBACK[model],
+    ...(!via && FALLBACK[model]),
   };
 }
 

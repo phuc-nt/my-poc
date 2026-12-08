@@ -1,6 +1,7 @@
 // The reading tools behind the MCP server (mcp.mjs) and the web UI's agent and research modes (agent.mjs): search,
-// list_sources, list_documents, get_document, and two that compute instead of retrieve: query_jira (a live JQL
-// query, for exact counts and complete lists) and query_table (filter, count and sum on a table of a document).
+// list_sources, list_documents, get_document, and three that compute instead of retrieve: query_jira (a live JQL
+// query, for exact counts and complete lists), query_table (filter, count and sum on a table of a document) and
+// query_dependencies (a walk of the services' dependency graph, from the code documentation sources).
 // `ids` are the source ids this call may read; nothing outside them is reachable, whatever the model or the MCP
 // client passes. Inside a source, a document restricted to other people answers as if it did not exist (acl.mjs).
 
@@ -8,11 +9,12 @@ import { search, listSources, documents, documentText, documentParts, mayRead, v
 import { guard } from './acl.mjs';
 import { queryJira, COUNT_BY } from './jira.mjs';
 import { tablesOf, queryTable, describe, fold } from './tables.mjs';
+import { edgeFiles, loadEdges, walk } from './repos.mjs';
 
 export const READ_TOOLS = [
   {
     name: 'search',
-    description: 'Search the project documents (Confluence pages, Jira issues and the files attached to them) the user may read. Returns the best passages with their document title, link and source. Use it to find facts, requirements, specs or decisions.',
+    description: 'Search the project documents (Confluence pages, Jira issues, the files attached to them, and the code documentation generated from the repositories) the user may read. Returns the best passages with their document title, link and source. Use it to find facts, requirements, specs or decisions.',
     inputSchema: { type: 'object', properties: {
       query: { type: 'string', description: 'What to look for, in any language' },
       sources: { type: 'array', items: { type: 'string' }, description: 'Optional source names from list_sources' },
@@ -21,7 +23,7 @@ export const READ_TOOLS = [
   },
   {
     name: 'list_sources',
-    description: 'List the document sources (Confluence spaces, Jira projects) the user may read, with their last sync.',
+    description: 'List the document sources (Confluence spaces, Jira projects, code documentation) the user may read, with their last sync.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -64,6 +66,16 @@ export const READ_TOOLS = [
       columns: { type: 'array', items: { type: 'string' }, description: 'When listing rows: the columns to show (all by default)' },
       limit: { type: 'integer', default: 100, maximum: 500, description: 'When listing rows: how many' },
     }, required: ['source', 'link'] },
+  },
+  {
+    name: 'query_dependencies',
+    description: 'Walk the dependency graph of the services (graph/edges.csv of the code documentation): who calls a service or consumes its events (direction "callers"), what it calls, consumes or links (direction "callees"), over one or more hops. Use it for "which services call X", "who consumes event Y" (pass the publisher, via event), "what breaks if X is down" (callers, depth 2 or more) and "what does X depend on". The result is complete, computed from the whole graph. For counts over the whole graph use query_table on edges.csv.',
+    inputSchema: { type: 'object', properties: {
+      service: { type: 'string', description: 'A repository or service name, as in the documents (order-service)' },
+      direction: { type: 'string', enum: ['callers', 'callees'], default: 'callers' },
+      depth: { type: 'integer', minimum: 1, maximum: 5, default: 1, description: 'Hops: 1 for direct, 2 for the callers of the callers, ...' },
+      via: { type: 'array', items: { type: 'string' }, description: 'Optional: only these kinds of edge: REST, gRPC, event, library' },
+    }, required: ['service'] },
   },
 ];
 
@@ -153,6 +165,25 @@ export async function readTool(name, args, { ids, userId, syncOf }) {
         ? `Table ${table.n}${table.title ? ` (${table.title})` : ''} of ${name2}, computed on all its ${table.rows.length} rows.\n${queryTable(table, question)}`
         : `${name2} has ${tables.length} table${tables.length > 1 ? 's' : ''}:\n${describe(tables)}${tables.length === 1 ? `\n\n${queryTable(tables[0], { limit: 20 })}` : ''}`;
       return { records: [{ source: s, uri, title: `${name2}${table ? ` — table ${table.n}` : ''}`, text, key: `table|${uri}|${JSON.stringify([n, question])}` }] };
+    }
+    case 'query_dependencies': {
+      const files = await edgeFiles(readable);
+      if (!files.length) throw new Error('No dependency graph (edges.csv) in the sources the user may read. See list_sources.');
+      const edges = await loadEdges(files, async (s, uri) => tablesOf(await documentParts(s, { uri }), titleOf(uri)));
+      const depth = Math.min(Math.max(Number(args.depth) || 1, 1), 5);
+      const direction = args.direction === 'callees' ? 'callees' : 'callers';
+      const via = Array.isArray(args.via) ? args.via : [];
+      const result = walk(edges, String(args.service || ''), { direction, depth, via });
+      if (!result.found) throw new Error(`No service ${args.service} in the dependency graph.${result.near.length ? ` Close names: ${result.near.join(', ')}` : ''}`);
+      const lines = [`${direction === 'callers' ? 'Services that depend on' : 'What'} ${args.service}${direction === 'callees' ? ' depends on' : ''}, ${depth} hop${depth > 1 ? 's' : ''}${via.length ? `, via ${via.join(', ')}` : ''}, computed on all ${edges.length} edges of the graph.`,
+        `In all: ${result.all.length} service${result.all.length === 1 ? '' : 's'}: ${result.all.join(', ') || 'none'}.`];
+      for (const level of result.levels) {
+        lines.push('', `Hop ${level.hop}: ${level.services.length} new: ${level.services.join(', ') || 'none'}`);
+        for (const r of level.rows.slice(0, 200)) lines.push(`- ${r.service} ${direction === 'callers' ? '→' : '←'} ${r.through} (${r.via}${r.name ? `: ${r.name}` : ''})`);
+      }
+      const f = files[0];
+      return { records: [{ source: f.source, uri: f.uri, title: `Dependencies of ${args.service} (${direction}, ${depth} hop${depth > 1 ? 's' : ''})`, text: lines.join('\n'),
+        total: result.all.length, key: `deps|${fold(args.service)}|${direction}|${depth}|${via.join(',')}` }] };
     }
     default:
       throw Object.assign(new Error(`Unknown tool ${name}`), { code: -32602 });

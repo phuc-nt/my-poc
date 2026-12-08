@@ -11,6 +11,7 @@ import { record } from './usage.mjs';
 import { get, put } from './store.mjs';
 import { catalog } from './connectors.mjs';
 import { jiraDocuments, jiraDetail } from './jira.mjs';
+import { reposDocuments, reposDetail } from './repos.mjs';
 import { confluenceTexts } from './confluence-text.mjs';
 import { TEXT_MARK } from './custom.mjs';
 import { guard } from './acl.mjs';
@@ -40,7 +41,7 @@ export async function listSources({ fresh = false } = {}) {
     for (const ds of dataSourceSummaries) {
       if (ds.status === 'DELETING') continue;
       sources.push({ id: ds.dataSourceId, kbId: kb.knowledgeBaseId, kbName: kb.name, name: ds.name, title: ds.description || ds.name,
-        type: /^confluence/i.test(ds.name) ? 'CONFLUENCE' : /^sp-/i.test(ds.name) ? 'SHAREPOINT' : /^jira/i.test(ds.name) ? 'JIRA' : 'S3', status: ds.status });
+        type: /^confluence/i.test(ds.name) ? 'CONFLUENCE' : /^sp-/i.test(ds.name) ? 'SHAREPOINT' : /^jira/i.test(ds.name) ? 'JIRA' : /^repos/i.test(ds.name) ? 'REPOS' : 'S3', status: ds.status });
     }
   }
   for (const text of sources.filter((s) => s.name.endsWith('-text'))) {
@@ -56,6 +57,8 @@ export async function listSources({ fresh = false } = {}) {
 export async function sourceDetail(source) {
   // A Jira source is a custom data source the monitor fills (jira.mjs): its projects are in the app's secret.
   if (source.type === 'JIRA') return { spaces: [], folders: [], ...(await jiraDetail(source)), schedule: 'every 15 minutes' };
+  // Code documentation: the monitor reads the manifest the documentation pipeline leaves in the bucket (repos.mjs).
+  if (source.type === 'REPOS') return { spaces: [], folders: [], ...(await reposDetail(source)), schedule: 'every 15 minutes' };
   const { dataSource } = await agent.send(new GetDataSourceCommand({ knowledgeBaseId: source.kbId, dataSourceId: source.id }));
   // connectorParameters is a document type: the SDK returns it as a JSON string.
   let params = dataSource.dataSourceConfiguration?.managedKnowledgeBaseConnectorConfiguration?.connectorParameters || {};
@@ -95,6 +98,7 @@ export async function startSync(source) {
 // A Jira source lists what its sync sent, with each document's state in the knowledge base (jira.mjs).
 export async function documents(source) {
   if (source.type === 'JIRA') return jiraDocuments(source);
+  if (source.type === 'REPOS') return reposDocuments(source);
   if (source.type === 'S3') {
     const out = [];
     let nextToken;
@@ -171,7 +175,8 @@ function passage(r, byId) {
   const uri = ofText ? link.slice(0, -TEXT_MARK.length) : link;
   const source = byId.get(m._data_source_id);
   return {
-    text: r.content?.text || '', score: r.score || 0, uri, title: m._document_title || m.title || titleOf(uri),
+        // A code document is named by its repository and path (the sync's title): its file name alone (api.md) is in every repository.
+    text: r.content?.text || '', score: r.score || 0, uri, title: (source?.type === 'REPOS' && m.title) || m._document_title || m.title || titleOf(uri),
     sourceId: source?.id || m._data_source_id, sourceTitle: source?.title, sourceType: source?.type || r.location?.type,
     page: m._excerpt_page_number, section: m._table_section_title, fileType: m._file_type, updatedAt: m._last_updated_at,
     // The knowledge base's id of a document only serves in the data source the document is in.

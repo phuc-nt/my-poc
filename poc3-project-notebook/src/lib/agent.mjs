@@ -43,7 +43,7 @@ export function cost(model, { input, output, searches }) {
   return Math.round(((input * price.input + output * price.output) / 1e6 + (searches * PRICES.retrievePer1k) / 1000) * 1e4) / 1e4;
 }
 
-const KIND = { search: 'search', list_sources: 'list', list_documents: 'list', get_document: 'read', query_jira: 'query', query_table: 'query' };
+const KIND = { search: 'search', list_sources: 'list', list_documents: 'list', get_document: 'read', query_jira: 'query', query_table: 'query', query_dependencies: 'query' };
 
 // One reader's tools for one answer. Everything the tools return gets one number for the whole answer, whichever
 // call returned it, so several loops on the same session cite with the same numbers.
@@ -73,6 +73,7 @@ export async function session({ allowed, userId, syncOf = async () => null, emit
     get_document: `Đọc toàn văn: ${titleFor(a.link)}`,
     query_jira: `Truy vấn Jira trực tiếp: ${a.jql || 'mọi issue'}${a.count_by ? ` · đếm theo ${a.count_by}` : ''}`,
     query_table: `Tính trên bảng: ${titleFor(a.link)}${a.table ? ` · bảng ${a.table}` : ''}${a.aggregate ? ` · ${a.aggregate}` : ''}${a.group_by ? ` · nhóm theo ${a.group_by}` : ''}`,
+    query_dependencies: `Đồ thị phụ thuộc: ${a.direction === 'callees' ? 'những gì' : 'ai phụ thuộc vào'} ${a.service}${a.direction === 'callees' ? ' phụ thuộc' : ''} · ${a.depth || 1} bước${a.via?.length ? ` · qua ${a.via.join(', ')}` : ''}`,
   }[name]);
 
   let stepNo = 0;

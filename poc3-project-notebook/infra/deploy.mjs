@@ -7,6 +7,7 @@
 //   node infra/deploy.mjs make-admin EMAIL make a signed-up person an active admin
 //   node infra/deploy.mjs monitor          run the sync monitor once now
 //   node infra/deploy.mjs claude-key       ask for the Claude API key (not shown) and save it in the secret poc3-kb/anthropic
+//   node infra/deploy.mjs openrouter-key   the same with an OpenRouter key, when there is no Claude API key
 //   node infra/deploy.mjs down             delete the stack, the web files and the code zips
 //
 // Local state (the origin secret, the site address, the test passwords) goes to infra/deploy.local.json, which
@@ -219,7 +220,28 @@ async function claudeKey() {
   console.log(`key accepted for ${model} and saved in the secret ${PREFIX}/anthropic`);
 }
 
-const commands = { up, web, users, 'make-admin': () => makeAdmin(rest[0]), monitor, 'claude-key': claudeKey, down };
+// The same models through OpenRouter, for when there is no Claude API key: the OpenRouter key goes in the same
+// secret with the gateway's address (src/lib/claude.mjs). node infra/deploy.mjs claude-key puts a Claude API key back.
+async function openrouterKey() {
+  const apiKey = await hidden('OpenRouter API key (not shown): ');
+  const shape = `${apiKey.length} characters, ${apiKey.startsWith('sk-or-') ? 'starts' : 'does not start'} with sk-or-`;
+  if (apiKey.length < 20) throw new Error(`nothing usable was read (${shape}): paste the key, then press Enter`);
+  const { clientFor, request } = await import('../src/lib/claude.mjs');
+  const secret = { apiKey, baseURL: 'https://openrouter.ai/api', gateway: 'openrouter' };
+  const model = env.POC3_CHAT_MODEL || 'claude-sonnet-5-5';
+  // One small request in the shape the app sends (streamed, with a tool), so a field the gateway refuses shows here.
+  const tools = [{ name: 'echo', description: 'Echo a word', input_schema: { type: 'object', properties: { word: { type: 'string' } }, required: ['word'] } }];
+  try {
+    const message = await clientFor(secret).beta.messages.stream(request({ model, system: 'Answer in one word.', messages: [{ role: 'user', content: 'Say ok.' }], tools, maxTokens: 2000, effort: 'low' }, 'openrouter')).finalMessage();
+    console.log(`OpenRouter answered with ${message.model}: ${message.usage?.input_tokens} input, ${message.usage?.output_tokens} output tokens, stop ${message.stop_reason}`);
+  } catch (error) {
+    throw new Error(`OpenRouter did not accept the request for ${model}: ${error.status || ''} ${error.name} ${String(error.message).slice(0, 300)} (read ${shape})`);
+  }
+  putSecret(`${PREFIX}/anthropic`, JSON.stringify(secret));
+  console.log(`key saved in the secret ${PREFIX}/anthropic, with OpenRouter as the gateway`);
+}
+
+const commands = { up, web, users, 'make-admin': () => makeAdmin(rest[0]), monitor, 'claude-key': claudeKey, 'openrouter-key': openrouterKey, down };
 if (!commands[command]) {
   console.error(`usage: node infra/deploy.mjs ${Object.keys(commands).join('|')}`);
   process.exit(1);

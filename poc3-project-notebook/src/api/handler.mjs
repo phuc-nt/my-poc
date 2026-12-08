@@ -130,7 +130,7 @@ route('GET', '/api/sources', async ({ user }) => sourceViews(user), { auth: 'any
 route('GET', '/api/sources/:id/documents', async ({ user, params }) => {
   const s = await readable(user, params.id);
   // A document restricted to other people is left out; one this reader is let into is marked restricted.
-  if (s.type === 'JIRA') return visible(user.email, s, await documents(s));
+  if (s.type === 'JIRA' || s.type === 'REPOS') return visible(user.email, s, await documents(s));
   const saved = await get(`SOURCE#${s.id}`, 'CATALOG');
   const docs = await visible(user.email, s, saved?.documents ? await withTextDocuments(s, saved.documents) : await documents(s));
   const failed = new Map(((await get(`SOURCE#${s.id}`, 'LATEST'))?.failedDocuments || []).map((f) => [docKey(f.uri), f.reason]));
@@ -140,7 +140,7 @@ route('GET', '/api/sources/:id/documents', async ({ user, params }) => {
 route('GET', '/api/sources/:id', async ({ user, params }) => {
   const s = await readable(user, params.id);
   const history = (await query(`SOURCE#${s.id}`, 'JOB#', { forward: false, limit: 30 })).map((j) => j.job);
-  return { ...s, ...(await sourceDetail(s)), history: history.length || s.type === 'JIRA' ? history : await jobs(s) };
+  return { ...s, ...(await sourceDetail(s)), history: history.length || s.type === 'JIRA' || s.type === 'REPOS' ? history : await jobs(s) };
 });
 
 route('POST', '/api/sources/:id/sync', async ({ user, params }) => {
@@ -151,6 +151,11 @@ route('POST', '/api/sources/:id/sync', async ({ user, params }) => {
   if (s.type === 'JIRA') {
     await lambda.send(new InvokeCommand({ FunctionName: config.monitorFunction, InvocationType: 'Event', Payload: JSON.stringify({ jira: s.id, full: true }) }));
     return { jobId: `jira-${now()}`, status: 'STARTING', startedAt: now() };
+  }
+  // Nor has a code documentation source: the monitor reads the pipeline's manifest and sends what changed (lib/repos.mjs).
+  if (s.type === 'REPOS') {
+    await lambda.send(new InvokeCommand({ FunctionName: config.monitorFunction, InvocationType: 'Event', Payload: JSON.stringify({ repos: s.id }) }));
+    return { jobId: `repos-${now()}`, status: 'STARTING', startedAt: now() };
   }
   try {
     return await startSync(s);
@@ -204,7 +209,7 @@ route('GET', '/api/recent', async ({ user, event }) => {
   const sources = (await listSources()).filter((s) => allowed.has(s.id));
   const lists = await Promise.all(sources.map(async (s) => {
     try {
-      const docs = await visible(user.email, s, s.type === 'JIRA' ? await documents(s) : (await get(`SOURCE#${s.id}`, 'CATALOG'))?.documents || []);
+      const docs = await visible(user.email, s, s.type === 'JIRA' || s.type === 'REPOS' ? await documents(s) : (await get(`SOURCE#${s.id}`, 'CATALOG'))?.documents || []);
       return docs.filter((d) => d.modified).map((d) => ({ title: d.title, uri: d.uri, kind: d.kind, modified: d.modified, sourceId: s.id, sourceTitle: s.title, sourceType: s.type }));
     } catch (error) {
       console.error('recent', s.name, error.name, error.message);

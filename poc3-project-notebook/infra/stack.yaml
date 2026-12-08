@@ -273,6 +273,16 @@ Resources:
                 Resource:
                   - !Sub 'arn:${AWS::Partition}:s3:::poc3-kb-data-${AWS::AccountId}-${AWS::Region}/jira/*'
                   - !Sub 'arn:${AWS::Partition}:s3:::poc3-kb-data-${AWS::AccountId}-${AWS::Region}/text/*'
+              # Code documentation: the manifests the documentation pipeline leaves. The files themselves (repos/,
+              # graph/) are the pipeline's: the knowledge base reads them with its own role, the monitor never writes them.
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::poc3-kb-data-${AWS::AccountId}-${AWS::Region}/manifests/*'
+              # So that a manifest not written yet reads as missing (404), not as refused.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::poc3-kb-data-${AWS::AccountId}-${AWS::Region}'
+                Condition: { StringLike: { 's3:prefix': 'manifests/*' } }
               # Reading pictures and scanned pages for those text documents: the one model, in this Region only.
               - Effect: Allow
                 Action: bedrock:InvokeModel

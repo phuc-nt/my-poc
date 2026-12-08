@@ -64,7 +64,8 @@ async function callTool(name, args, ctx) {
       return text(d.cut ? `${d.text}\n\n[cut at ${d.cut} of ${d.total} characters]` : d.text);
     }
     case 'query_jira':
-    case 'query_table': {
+    case 'query_table':
+    case 'query_dependencies': {
       const { records } = await read(await ctx.allowed());
       return text(records.map((r) => `${r.title} — ${r.source.title}\n${r.uri}\n\n${r.text}`).join('\n\n---\n\n'));
     }

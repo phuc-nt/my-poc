@@ -72,7 +72,9 @@ check('admin is an active admin', me.admin?.admin && me.admin.status === 'active
 
 const { admin } = users;
 const sources = (await admin.call('/api/sources')).data;
-check('admin sees the 3 sources', sources.length === 3, sources.map((s) => s.name).join(', '));
+// The code documentation sources (docs/05-code-docs-source.md) have their own test, scripts/repos-test.mjs.
+const docSources = sources.filter((s) => s.type !== 'REPOS');
+check('admin sees the 3 sources', docSources.length === 3, sources.map((s) => s.name).join(', '));
 const idOf = Object.fromEntries(sources.map((s) => [s.name, s.id]));
 
 if (want('grants')) {
@@ -211,7 +213,7 @@ if (want('docs')) {
 
 if (want('sync')) {
   const r = await admin.call('/api/sync');
-  check('sync status of the 3 sources', r.status === 200 && r.data.sources.length === 3 && r.data.sources.every((s) => s.latest), `${r.data?.sources?.map((s) => `${s.name}:${s.latest?.status}`).join(', ')}`);
+  check('sync status of the 3 sources', r.status === 200 && r.data.sources.filter((s) => !s.name.startsWith('repos-')).length === 3 && r.data.sources.every((s) => s.latest), `${r.data?.sources?.map((s) => `${s.name}:${s.latest?.status}`).join(', ')}`);
   const own = await users['sa-dbmate'].call('/api/sync');
   check('a member sees the sync of its sources only', own.data?.sources?.length === 1, `${own.data?.sources?.length}`);
   const failed = r.data.sources.flatMap((s) => s.failedDocuments || []);
@@ -236,7 +238,7 @@ if (want('mcp')) {
   const note = await pat.call('/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
   check('mcp notification gets 202', note.status === 202, `${note.status}`);
   const tools = await rpc('tools/list');
-  check('mcp tools/list', tools.data?.result?.tools?.length === 8, tools.data?.result?.tools?.map((t) => t.name).join(', '));
+  check('mcp tools/list', tools.data?.result?.tools?.length === 9, tools.data?.result?.tools?.map((t) => t.name).join(', '));
   const ls = await tool('list_sources', {});
   check('mcp list_sources shows only granted sources', !ls.isError && JSON.parse(ls.text).length === 2, JSON.parse(ls.text || '[]').map((s) => s.name).join(', '));
   const search = await tool('search', { query: 'text to speech engine', limit: 5 });

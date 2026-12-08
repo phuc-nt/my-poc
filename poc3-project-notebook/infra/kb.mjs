@@ -89,6 +89,8 @@ export function sourcesConfig() {
     confluence: raw.confluence.map((s) => ({ ...s, kind: 'confluence', spaces: expand(s.spaces) })),
     sharepoint: (raw.sharepoint || []).map((s) => ({ ...s, kind: 'sharepoint' })),
     jira: (raw.jira || []).map((s) => ({ ...s, kind: 'jira', projects: expand(s.projects) })),
+    // Code documentation: the monitor reads manifests/<name>.json in the data bucket (src/lib/repos.mjs).
+    repos: (raw.repos || []).map((s) => ({ ...s, kind: 'repos' })),
     // The text documents of a Confluence source's attachments: a custom data source next to it, in its knowledge base.
     text: raw.confluence.filter((s) => s.text).map((s) => ({ name: `${s.name}-text`, kb: s.kb, kind: 'text', title: `${s.title} — văn bản của file đính kèm` })),
   };
@@ -139,7 +141,7 @@ export function putSecret(name, value) {
 
 const certDir = join(POC1, 'infra', 'kb-cert');
 // A data source the monitor function fills, not a connector: no ingestion job to start or to wait for.
-const isCustom = (ds) => /^jira|-text$/i.test(ds.name);
+const isCustom = (ds) => /^jira|^repos|-text$/i.test(ds.name);
 
 function secrets(bucket) {
   const host = String(env.CONFLUENCE_BASE_URL || env.JIRA_BASE_URL || '').replace(/\/+$/, '').replace(/\/wiki$/, '');
@@ -184,7 +186,7 @@ function putKb(name, roleArn) {
     for (let attempt = 0; ; attempt++) {
       try {
         id = aws(['bedrock-agent', 'create-knowledge-base', '--name', name, '--role-arn', roleArn,
-          '--description', 'PoC 3 project notebook: Confluence spaces and Jira projects',
+          '--description', 'PoC 3 project notebook: Confluence spaces, Jira projects and code documentation',
           '--knowledge-base-configuration', JSON.stringify({ type: 'MANAGED', managedKnowledgeBaseConfiguration: { embeddingModelType: 'MANAGED' } }),
           '--tags', JSON.stringify({ Project: PREFIX })]).knowledgeBase.knowledgeBaseId;
         break;
@@ -209,7 +211,7 @@ async function waitFor(what, read, wanted) {
 
 export function sourceConfiguration(source, { host, confluence, sharepoint, bucket }) {
   let parameters;
-  if (source.kind === 'jira' || source.kind === 'text') {
+  if (source.kind === 'jira' || source.kind === 'text' || source.kind === 'repos') {
     // Documents arrive through IngestKnowledgeBaseDocuments; nothing is crawled, so there is no schedule.
     return { type: 'MANAGED_KNOWLEDGE_BASE_CONNECTOR',
       managedKnowledgeBaseConnectorConfiguration: { connectorParameters: { type: 'CUSTOM', version: '1', aclEnabled: false } } };
@@ -258,15 +260,15 @@ async function up(only) {
   const bucket = putBucket();
   const roleArn = putRole(acct);
   const context = { ...secrets(bucket), bucket };
-  const { confluence, sharepoint, jira, text } = sourcesConfig();
-  const sources = [...confluence, ...sharepoint, ...jira, ...text].filter((s) => !only.length || only.includes(s.name));
+  const { confluence, sharepoint, jira, text, repos } = sourcesConfig();
+  const sources = [...confluence, ...sharepoint, ...jira, ...text, ...repos].filter((s) => !only.length || only.includes(s.name));
   for (const name of [...new Set(sources.map((s) => s.kb))]) {
     const kb = putKb(name, roleArn);
     await waitFor(`knowledge base ${name}`, () => aws(['bedrock-agent', 'get-knowledge-base', '--knowledge-base-id', kb]).knowledgeBase.status, 'ACTIVE');
     for (const source of sources.filter((s) => s.kb === name)) await putSource(kb, source, context);
   }
   // A source moved to another knowledge base leaves its old data source behind: remove it.
-  const wanted = new Map([...confluence, ...sharepoint, ...jira, ...text].map((s) => [s.name, s.kb]));
+  const wanted = new Map([...confluence, ...sharepoint, ...jira, ...text, ...repos].map((s) => [s.name, s.kb]));
   for (const kb of knowledgeBases()) {
     for (const ds of dataSources(kb.id)) if (wanted.get(ds.name) !== kb.name) await removeSource(kb.id, ds);
   }

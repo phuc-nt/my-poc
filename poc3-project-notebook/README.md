@@ -2,7 +2,7 @@
 
 A project knowledge assistant in the spirit of NotebookLM, for a project team (business analysts, bridge system engineers, solution architects) who must learn a project's business from a large set of documents. The documents stay in Confluence Cloud and Jira Cloud; Amazon Bedrock Managed Knowledge Bases index them, with the files attached to Confluence pages and Jira issues. On top of the knowledge bases sit a web app, an MCP server for local agents (Claude Code, Kiro), a sync monitor, and per-user access by Confluence space and Jira project.
 
-Documents: [docs/01-executive-overview.md](docs/01-executive-overview.md) for leadership (problem, solution, how it is built, cost), [CONCEPT.md](CONCEPT.md) for the concept (what it does, how it works, what was verified, limits, comparison with Atlassian Rovo), and [docs/02-engineering-guide.md](docs/02-engineering-guide.md) for engineers (detailed architecture, AWS resources, permissions). [docs/04-cost-estimate.md](docs/04-cost-estimate.md) holds the cost estimate. This file is the engineers' quick reference and holds the test results.
+Documents: [docs/01-executive-overview.md](docs/01-executive-overview.md) for leadership (problem, solution, how it is built, cost), [CONCEPT.md](CONCEPT.md) for the concept (what it does, how it works, what was verified, limits, comparison with Atlassian Rovo), and [docs/02-engineering-guide.md](docs/02-engineering-guide.md) for engineers (detailed architecture, AWS resources, permissions). [docs/04-cost-estimate.md](docs/04-cost-estimate.md) holds the cost estimate. [docs/05-code-docs-source.md](docs/05-code-docs-source.md) covers code documentation from many repositories as a source, with a dependency graph, and its test. This file is the engineers' quick reference and holds the test results.
 
 **Taking it over?** Start with [HANDOVER.md](HANDOVER.md).
 
@@ -18,7 +18,7 @@ Documents: [docs/01-executive-overview.md](docs/01-executive-overview.md) for le
 | `infra/deploy.mjs` | Builds, uploads and deploys the stack, publishes the web UI, creates the test accounts |
 | `infra/redeploy.mjs` | Recreates everything after a teardown in one command (`npm run redeploy`), with the knowledge bases and the app made side by side |
 | `src/api/handler.mjs` | The API (`/api/*`) and the MCP endpoint (`/mcp`), one Lambda function behind a function URL with response streaming |
-| `src/monitor/handler.mjs` | Every 15 minutes: the Jira sync, sync jobs into DynamoDB, CloudWatch metrics per source, document lists; once a day the permission import |
+| `src/monitor/handler.mjs` | Every 15 minutes: the Jira sync, the code documentation sync (`src/lib/repos.mjs`), sync jobs into DynamoDB, CloudWatch metrics per source, document lists; once a day the permission import |
 | `src/lib/` | `kb` (search, agentic search, documents, syncs), `jira` (the Jira sync: issues, comments and attachments into a custom data source), `prepare` and `extract` (the step before the knowledge base: the text of a pptx, docx, xlsx, doc, pdf, scan or picture as Markdown, with the pictures inside the file read by a model), `custom` (documents the app sends itself), `confluence-text` (the text documents of a Confluence source's attachments), `answer` (chat: fast, deep and agent mode), `tools` (the reading tools shared by the MCP server and agent mode), `claude` (the Claude API client), `studio`, `mcp`, `auth`, `permissions`, `connectors`, `graph`, `store`, `usage`, `llm`, `config` |
 | `web/` | The single-page web UI, no build step |
 | `scripts/e2e.mjs` | End-to-end test of the deployed app as the five test accounts |
@@ -28,6 +28,8 @@ Documents: [docs/01-executive-overview.md](docs/01-executive-overview.md) for le
 | `scripts/compare.mjs` | The same questions through the web UI's chat API and through Claude Code on the tester's machine with the MCP server, same model (`cli`, `web`, `score`, `show`) |
 | `scripts/preprocess-lab.mjs` | The lab behind the step before the knowledge base: each way of preparing a file, measured in a data source of its own (`build`, `up`, `measure`, `recount`, `readers`, `down`) |
 | `scripts/restrict-test.mjs` | The test of page and issue restrictions, with an index written by hand |
+| `scripts/repos-fixtures.mjs` | Generates the code documentation test: 150 invented repositories, their Markdown files, the dependency graph and the manifests ([docs/05-code-docs-source.md](docs/05-code-docs-source.md)) |
+| `scripts/repos-test.mjs` | The code documentation test: plays the documentation pipeline, syncs, asks 26 questions in fast and agent mode, checks MCP, grants and a second commit (`down` removes the content) |
 | `docs/` | Executive overview and engineering guide |
 
 ## How it fits together

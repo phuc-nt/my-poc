@@ -15,6 +15,7 @@ Each figure is marked as one of two kinds:
 | Knowledge base storage | 5 USD per GB of indexed documents |
 | Questions | about 0.03 USD each for the model, plus about 0.004 USD of searches |
 | A 30-person team (6,000 questions, 100 reports, 10 GB) | about 360 USD, three quarters of it the model |
+| Code documentation of 1,000 repositories in 5 sources (section 6) | about 3 USD of monitoring, under 1 USD of storage; questions about 0.02 USD each |
 
 The model is the largest cost, and it grows with the number of questions. Storage grows with the documents. The fixed services barely move.
 
@@ -38,6 +39,18 @@ No storage charge appeared at the test size (a few dozen documents). No separate
 
 **Not in the AWS bill.** The Claude API (Claude Sonnet 5.5) is billed by Anthropic. The app's own usage counters for it were lost when the PoC was removed. The per-request figures in section 3 were measured before that.
 
+**Day 3, 2026-12-08: the code documentation test.** The PoC was rebuilt to test code documentation as a source ([05-code-docs-source.md](05-code-docs-source.md)). Cost Explorer showed no charge for December yet when it was read the same day, so this day is not in the table above. The app's own usage counters for the day:
+
+| Counter | Day 3 | At list price |
+|---|---|---|
+| Questions | 58 (26 in fast mode, 26 in agent mode, 6 in the permission and change checks) | |
+| Claude Sonnet 5.5 | 96 model calls, 361,277 input and 25,877 output tokens | 0.98 USD |
+| Searches | 52 `Retrieve`, 1 agentic search | 0.06 USD |
+| MCP calls | 26 | |
+| Indexing | 723 files (about 570 KB) sent by the monitor, then 1 changed and 4 deleted | no charge seen for indexing on days 1 and 2 |
+
+The model was reached through OpenRouter on this day (section 4.3).
+
 ## 3. Cost of use
 
 ### 3.1 Per request
@@ -49,8 +62,12 @@ No storage charge appeared at the test size (a few dozen documents). No separate
 | An exact count in Jira (`query_jira`) | 0.10 USD | | Measured on a few questions |
 | A research report: 3 to 5 sections, 10 or 11 lookups | 0.21 to 0.26 USD | about 0.015 USD | Measured on three reports |
 | A fast-mode question | about 0.02 USD | 0.002 USD | Estimated, not measured |
+| A question on code documentation, agent mode: about 8,800 tokens, 1 to 4 tool calls | about 0.02 USD | 0.001 USD or none | Measured (tokens, average of 26 questions); the split between input and output is taken from the day's totals (93 % input) |
+| A question on code documentation, fast mode: about 5,000 tokens | about 0.01 USD | 0.001 USD | Estimated from the day's totals less the agent questions |
 | A studio output | not measured | | |
 | The API function's run time, about 20 s at 1 GB | | about 0.0003 USD | Estimated |
+
+A question on code documentation costs less than one on Confluence because its passages are short and a tool such as `query_dependencies` returns a computed list instead of documents. `query_dependencies` and `get_document` read through `GetDocumentContent`; no price for that call was found on the pricing page, so it is not counted.
 
 The search cost depends on how many knowledge bases a user has grants in. A search runs one `Retrieve` per knowledge base at 0.001 USD each. An agentic search costs 0.004 USD.
 
@@ -82,15 +99,19 @@ These are estimated at list price for a team whose AWS free tier does not cover 
 
 The free tier covers 10 custom metrics, 10 alarms, 3 dashboards, 5 GB of logs and 400,000 GB-seconds of Lambda a month. With it, the fixed services come to about 1 USD a month. The measured days in section 2 show the same thing: CloudWatch, Lambda and Cognito cost nothing.
 
-Each source added to the system adds 2 custom metrics, about 0.60 USD a month.
+Each source added to the system adds 2 custom metrics, about 0.60 USD a month. The five code documentation sources of the PoC add 10, about 3 USD a month, which is more than they cost in storage. Their sync adds little to the monitor's run: it reads one manifest per source and sends only the files that changed.
 
 ### 4.2 Storage
 
 Knowledge base storage is 5 USD per GB of indexed documents a month. Every Confluence source holds its attachments twice, once as the original file and once as the text copy. The text copies are small next to the files.
 
+Code documentation is small. The PoC's 150 repositories came to about 570 KB, about 4 KB a repository. If a real pipeline writes ten times as much, 1,000 repositories hold about 40 MB, about 0.20 USD a month. The data bucket's copy of the same files costs less than a cent.
+
 ### 4.3 Outside AWS
 
 - **Claude API.** Billed by Anthropic, through the API key in the secret `poc3-kb/anthropic`.
+- **OpenRouter instead.** When the secret holds an OpenRouter key (`node infra/deploy.mjs openrouter-key`), OpenRouter bills the model use. It lists Claude at Anthropic's token prices and charges a fee when credits are bought. Check its current fee before using it for more than a test.
+- **Documentation pipeline.** The CI job that writes the code documentation runs in the team's own CI and is not counted here. If it uses a model to write the documents, that model's cost grows with the number of commits, not with the questions.
 - **Atlassian.** The account the connector and the monitor read with may count as one paid user. It costs nothing on a Free plan of up to 10 users.
 - **Work.** Estimated at 2 to 4 hours a month. The tasks:
   - Answer an alarm when a source stops syncing.
@@ -119,16 +140,33 @@ The model is 65 to 80 % of every scenario. Where other documents of this PoC quo
 
 Add the one-time preparation of the existing files (section 3.2) when a source is first connected.
 
-## 6. Where to watch the cost
+## 6. Code documentation as a source
+
+Estimated for 1,000 repositories in 5 sources (4 domains and the dependency graph), with documents ten times the PoC's size, and 2,000 questions a month on them.
+
+| Item | USD a month |
+|---|---|
+| CloudWatch metrics for the 5 sources (2 each) | 3.00 |
+| Knowledge base storage, about 40 MB | 0.20 |
+| Monitor run time added by the sync | under 0.10 |
+| 2,000 agent-mode questions at about 0.02 USD | 40 |
+| Searches, about one per question | 2 |
+| **Total** | **about 45** |
+
+A sync of changed files costs nothing that the bill showed. A first sync of thousands of files only takes more monitor runs (section 8 of [05-code-docs-source.md](05-code-docs-source.md)).
+
+## 7. Where to watch the cost
 
 - **The app.** The **Cost** page (admins) shows searches, agentic searches and tokens per model per day, at the list prices in `PRICES` in [src/lib/config.mjs](../src/lib/config.mjs). Set the prices of your own Region there.
 - **AWS.** Cost Explorer, grouped by service. Every resource is tagged `Project=poc3-kb`. The tag can be used as a filter once it is activated as a cost allocation tag, which the management account of an organisation must do.
 - **The Claude API.** The usage page of the Claude Console.
 
-## 7. What is not known yet
+## 8. What is not known yet
 
 - The cost of a fast-mode question and of a studio output was not measured.
 - The table, Jira-count and research figures come from a few requests each.
 - The monitor's run time and the log volume are estimates. The test days ran within the free tier, so the bill shows no cost for them.
 - The test content was small and invented. Storage and reader-model cost on a real project's documents must be measured in a pilot.
+- The AWS cost of the code documentation test day (2026-12-08) was not yet in Cost Explorer when this was written. The price of `GetDocumentContent` was not found.
+- The size of real generated code documentation is assumed (ten times the test's), and so is the cost of the pipeline that writes it.
 - How many pictures a real design document holds is not known. A project whose Excel and PowerPoint files are full of screen captures pays the reader model for each one, once per file version.
