@@ -4,6 +4,11 @@ Trạng thái ngày 2026-11-24: **hai deployment AIPF đã lên Cloudflare; run 
 (mục 3). Từ cuối ngày, mỗi môi trường có nhánh git và issue Jira riêng, và run chỉ kết thúc khi chủ dự án chấp
 nhận bản staging (UAT). Chưa có lần deploy production nào qua luồng mới.
 
+Cập nhật ngày 2026-12-17: trên `aipf-of`, **PM agent tự định nghĩa tiêu chí chấp nhận (AC) và tự duyệt PR**
+(`PR_APPROVAL=pm`), và mọi agent nhận bộ tài liệu vận hành có sẵn của repo. Đã kiểm bằng run thật thứ hai của OF-1
+(mục 3). Run đó dừng ở bước deploy staging; lỗi đã sửa và deploy lại, **chưa kiểm bằng run mới**. Tester, operator
+và UAT với nhánh `staging` vẫn chưa chạy thật lần nào.
+
 ## 1. Mục tiêu
 
 Hai repo `on-thi-lai-xe` và `open-font` làm được mọi việc trên cloud, không cần máy cá nhân: giao việc, code,
@@ -138,6 +143,44 @@ thứ 3. PR 1 đã merge vào `main` (trước khi có nhánh `staging`); chưa 
 - Điểm yếu thấy được: developer #1 hết max turns; reviewer bị bỏ qua vì lỗi 403, nên code vào `main` không qua
   review của agent (vẫn qua người duyệt); tester chỉ kiểm một tiêu chí.
 
+### Run thứ hai: OF-1 trên `aipf-of` (2026-12-16, 16:56 đến 18:03 UTC)
+
+Cùng việc "Cổ Văn", chạy lại sau khi reset, bản sản phẩm `38f05b1`, Claude Code theo gói Claude, Sonnet 5.5.
+Kết quả: PM agent ghi 7 AC lên OF-1, duyệt PR 2 theo 7 AC đó, nền tảng merge PR 2 vào `staging` lúc 17:53.
+Sau đó run **dừng và chuyển cho người (escalated)** ở bước deploy staging lúc 18:03.
+
+| Phiên | Thời gian agent | Kết quả | Chi phí ước tính |
+|---|---|---|---|
+| pm #1 | 29 s | ghi 7 AC | $0,17 |
+| designer #1 | 34 s | `ready` | $0,13 |
+| developer #1 | 333 s | hỏi người (chọn cách làm mẫu chữ) | $0,43 |
+| developer #2 | 1305 s, 63 turn | mở PR 2 | $4,78 |
+| reviewer #2 | 210 s | `approve` | $0,17 |
+| developer #3 | 292 s | sửa theo yêu cầu, đẩy lại PR 2 | $0,14 |
+| reviewer #3 | 487 s | `approve` | $0,13 |
+| pm #2 | 30 s | `approve` theo 7 AC | $0,15 |
+
+- Model: khoảng $6,10 theo giá niêm yết, không tính tiền thật. Developer chiếm $5,36.
+- Bước nền tảng: CI 490 s, dựng image 63 s, deploy 609 s (thất bại).
+- Cloudflare của `aipf-of` từ 2026-12-01 đến 2026-12-16: $0,136 theo giá niêm yết (container $0,115), nằm trong
+  hạn mức của gói Workers Paid.
+- Không phiên nào gặp lỗi 403: giới hạn vùng Bắc Mỹ của run đầu đã được kiểm qua 8 phiên.
+- **Vì sao deploy thất bại:** builder chỉ chờ 10 phút tính từ lần gọi đầu. Staging đang ngủ nên phải dựng lại bản
+  cũ trước (3 phút 14 giây, trong lúc đó từ chối deploy mới), rồi tải bản mới (232 MB) và chạy lệnh release
+  (`./font site`) hết 6 phút 31 giây. Builder bỏ cuộc ở giây 603, sớm hơn một giây, và báo "staging giữ bản cũ".
+  **Thực tế staging đã chạy bản mới `d1a9cd60e539`.**
+- **Vì sao một lỗi mà dừng cả run:** bản Cloudflare chỉ cho 3 vòng developer (`MAX_ROUNDS`; AWS cho 8). Câu trả
+  lời của người và một yêu cầu sửa đã dùng hết 2 vòng.
+- **Đã sửa trong sản phẩm (`75a8f8d`, deploy lên `aipf-of` ngày 2026-12-17, CI 585 test):** builder chờ staging nhận
+  deploy tối đa 20 phút, rồi chờ deploy tối đa 25 phút; khi hết giờ chỉ nói điều đã biết, không nói "staging giữ
+  bản cũ"; Cloudflare cho 8 vòng; câu báo khi hết lượt nói đúng là PR đã merge; ticket `[Dev]` chỉ nhận ghi chú
+  merge một lần (trước đó ghi hai lần). Kèm `ffd3fd9`: chạy lại một việc thì dùng tiếp ticket môi trường còn mở,
+  không tạo ticket mới.
+- **Chưa thấy trên run thật:** tester, operator, UAT; và các bản sửa của `75a8f8d`.
+- Lần thử đầu cùng ngày dừng ở phiên PM không có heartbeat (designer 46 s, $0,17). Chưa chứng minh được nguyên nhân.
+- PM agent và reviewer không chạy lại được `./font compare` (ảnh `ref/` không có trên cloud), nên hai điểm so sánh
+  developer báo (0,606 và 0,819) chưa ai kiểm.
+
 Giới hạn còn lại:
 
 - Ảnh `ref/` của `open-font` chỉ ở máy: `compare`, `fit`, `measure` không chạy trên cloud.
@@ -248,3 +291,15 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 6. **Thu hồi Anthropic API key cũ** trong Anthropic Console.
 7. **Login claude.ai cho Remote Control** (mục 5b): `AIPF_ENV=open-font providers/cloudflare/aipf.sh remote login`
    rồi `deploy`; tương tự cho `on-thi-lai-xe` nếu muốn. Mỗi deployment một login (refresh token dùng một lần).
+8. **Xác nhận hoặc bác hai quyết định mà phiên test đã đưa ra thay chủ dự án** trong run OF-1 ngày 2026-12-16:
+   (a) trả lời câu hỏi của developer bằng phương án "A" (mẫu chữ làm tay; điểm compare chỉ để tham khảo);
+   (b) yêu cầu bỏ phần sửa `AGENTS.md` khỏi PR 2 và ghi ghi chú vào `README.md`, để PM agent được duyệt.
+9. **Quy ước của `open-font` và file được bảo vệ:** repo ghi mỗi họ font vào `AGENTS.md` mục 5. PR nào đụng
+   `AGENTS.md` thì luôn chuyển cho người duyệt, kể cả khi `PR_APPROVAL=pm`. Giữ quy ước thì gần như mọi việc về
+   font đều cần người duyệt; họ nháp "Cổ Văn" hiện chỉ được ghi ở `README.md`.
+10. **Dọn Jira của OF-1:** OF-1 đang ở "Done" (workflow của OF không cho rời "Done") và mang nhãn
+    `aipf-needs-person`; OF-2 là ticket `[Dev]` của lần thử đầu, còn "In Progress"; OF-4 `[Staging]` còn
+    "In Progress"; OF-3 `[Dev]` đã "Done".
+11. **Một việc mới để kiểm tester, operator và UAT:** run đã escalated không chạy tiếp được, và chạy lại OF-1 thì
+    developer không còn gì để sửa (nhánh `staging` đã có thay đổi, đi trước `main` 2 commit).
+12. **Kiểm lại hai điểm `./font compare`** (0,606 và 0,819) ở máy có ảnh `ref/`.
