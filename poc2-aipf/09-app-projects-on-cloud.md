@@ -298,6 +298,18 @@ Giới hạn còn lại:
   fine-grained token cho từng repo (mục 6).
 - Tin nhắn Slack của hai deployment vào cùng kênh với POC.
 
+### Run thứ tư: OF-8 trên `aipf-of` (2026-12-17, 10:32 đến 11:04 UTC, chủ dự án dừng)
+
+- Giao việc từ màn hình chính của console chung: tạo được work item và run.
+- Môi trường chuẩn bị một lần cho cả run: 197 giây, 14,4 MB. Session sau chỉ chờ 1 giây (OF-5: 1423 giây rải
+  trong các session).
+- 4 session (PM, developer hai lượt, reviewer), 1,85 USD theo giá niêm yết.
+- Lỗi: Builder của bước CI treo ở `git fetch` 20 phút, vì git không có giới hạn thời gian. Đã sửa ở aipf-sdlc
+  `0d88831`: lệnh git ra mạng có giới hạn 300 giây, tự dừng khi dưới 1 kB/s trong 60 giây, thử tối đa ba lần.
+  Đã deploy; chưa thấy chạy trong container thật.
+- File đính kèm lúc giao việc là một `.textClipping` (154 byte), không phải ảnh; developer phải hỏi lại.
+- Dấu vết của run đã xoá để test lại: PR đóng, nhánh xoá, data trong store xoá, work item về Open, item Dev huỷ.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
