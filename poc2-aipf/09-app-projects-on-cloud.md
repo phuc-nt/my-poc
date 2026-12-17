@@ -9,6 +9,10 @@ Cập nhật ngày 2026-12-17: trên `aipf-of`, **PM agent tự định nghĩa t
 (mục 3). Run đó dừng ở bước deploy staging; lỗi đã sửa và deploy lại, **chưa kiểm bằng run mới**. Tester, operator
 và UAT với nhánh `staging` vẫn chưa chạy thật lần nào.
 
+Cập nhật cuối ngày 2026-12-17: run thứ ba (OF-5) đã đi hết tới UAT. Sau đó **cả hai dự án được mở từ một console
+chung** (`aipf-console`), flow bỏ operator agent, designer chỉ chạy khi PM agent yêu cầu, và môi trường được chuẩn bị
+một lần cho mỗi run (mục 3, hai phần cuối). Các thay đổi này đã deploy, **chưa có run thật nào kiểm lại**.
+
 ## 1. Mục tiêu
 
 Hai repo `on-thi-lai-xe` và `open-font` làm được mọi việc trên cloud, không cần máy cá nhân: giao việc, code,
@@ -230,25 +234,59 @@ UAT chạy trên một run thật có nhánh `staging`.
   memory của dự án còn trống; sandbox nhẹ (PM, designer, tester, operator) không có môi trường của repo.
 - OF-5 trên Jira vẫn mang title thiếu dấu nháy; OF-6 và OF-7 vẫn mang title là yêu cầu thô (bản sửa chỉ áp dụng cho run sau).
 
-### Nhiều dự án trong một console (aipf-sdlc `baf7b1d`, 2026-12-17)
+### Một console cho mọi dự án (aipf-sdlc `2baf683`, `2ac39b6`, `78260b4`, `ce78ebb`, 2026-12-17)
 
-Trước đây muốn giao việc cho repo nào thì phải mở console của deployment đó. Nay `PROJECTS` trong `settings.env`
-nêu tên các deployment khác (ví dụ `PROJECTS=aipf-otlx` ở `open-font` và `PROJECTS=aipf-of` ở `on-thi-lai-xe`):
+Bản `baf7b1d` nối hai dự án bằng `PROJECTS` (đăng nhập ở dự án này thì mở được dự án kia) chỉ tồn tại vài giờ. Chủ
+dự án yêu cầu: console của PO/PdM là một địa chỉ duy nhất quản lý nhiều dự án; bắt đầu việc ở dự án nào thì các màn
+hình sau đó chỉ thuộc dự án đó; đổi dự án thì về màn hình chính; nhiều dự án chạy cùng lúc, mỗi dự án nhiều run,
+mỗi run một nhánh.
 
-- Thanh trên cùng của console có ô chọn dự án; khung Start work có ô **Repository** để chọn repo ngay chỗ viết yêu
-  cầu; việc đang chờ ở dự án khác hiện thành nút mở thẳng Inbox của dự án đó. Địa chỉ có dạng `/console?p=<dự án>`.
-- Lời gọi cho dự án khác đi từ Worker mà người dùng đã đăng nhập sang Worker kia qua service binding (entrypoint
-  `Console`, không có địa chỉ công khai), kèm email của người đó. Dự án nhận lời gọi chỉ nhận từ dự án mà chính nó
-  nêu tên, và tính quyền theo bảng user của riêng nó.
-- **Hệ quả về bảo mật:** một lần đăng nhập ở dự án này (mật khẩu và TOTP của dự án này) mở được dự án kia cho cùng
-  email, với role của email đó ở dự án kia. Chỉ nối những dự án mà cùng một nhóm người được phép vào.
-- Work item, run, memory, knowledge base, login Claude và chi phí vẫn riêng từng dự án.
-- **Đã deploy (2026-12-17):** `aipf-of` và `aipf-otlx` đều chạy `baf7b1d` và nêu tên nhau; hai bên có cùng một admin.
-  Thứ tự deploy: `aipf-of` chưa có `PROJECTS`, rồi `aipf-otlx` với `PROJECTS=aipf-of`, rồi `aipf-of` với
-  `PROJECTS=aipf-otlx`. Lần deploy đầu của `aipf-of` phải chạy ba lần vì registry timeout khi đẩy image.
-- **Đã kiểm trên bản đang chạy:** không có đăng nhập thì danh sách dự án, lời gọi sang dự án khác và lời gọi mang
-  header giả đều nhận 401. **Chưa kiểm:** ô chọn dự án và việc giao việc sang repo khác trên trình duyệt (cần chủ dự
-  án đăng nhập); việc chuyển file giữa các agent (`.aipf/outputs/`) chưa chạy trên một run thật.
+- **Worker riêng cho console.** Environment `console` (`KIND=console`, `PROJECTS="aipf-of aipf-otlx"`) deploy
+  Worker `aipf-console`: trang console, phần đăng nhập, một D1 chỉ chứa người dùng, và service binding tới
+  entrypoint `Console` của từng dự án. Nó không có container, connection hay dữ liệu của dự án.
+- **Dự án đứng sau console.** Dự án ghi `CONSOLE=aipf-console` trong `settings.env`. Khi đó trang và phần đăng nhập
+  riêng của dự án đóng lại (`/console` chuyển hướng sang console chung), dự án chỉ nhận lời gọi từ console đó, và
+  tính role của người dùng theo bảng user của riêng nó. Ai không có tên trong bảng user của dự án thì không thấy dự
+  án đó.
+- **Màn hình chung** (`/console`, "All projects"): khung giao việc có ô chọn dự án, các run đang chạy và các việc
+  đang chờ người (UAT, câu hỏi của agent, PR) của mọi dự án, và thẻ của từng dự án.
+- **Màn hình riêng** (`/console/p/<dự án>`): Workspace, Runs, Inbox, Setup của một dự án, như console cũ. Giao việc
+  ở màn hình chung thì trang mở thẳng run đó trong dự án của nó. Đổi dự án thì về màn hình chính qua breadcrumb ở
+  thanh trên cùng.
+- **Chạy song song.** Mỗi dự án vẫn có Worker, D1, R2, container và hàng đợi riêng nên các dự án chạy độc lập.
+  Trong một dự án, mỗi work item có một run trên nhánh `agent/KEY`; staging lease và merge queue xếp hàng các bước
+  dùng chung. Work item, memory, knowledge base, login Claude và chi phí vẫn riêng từng dự án.
+- **Người dùng.** Mật khẩu và TOTP nằm ở console (`AIPF_ENV=console … console-user create|reset|disable`); role nằm
+  ở từng dự án (`AIPF_ENV=<dự án> … console-user member EMAIL --group admin|operator|viewer`).
+  `console-user copy --from aipf-of` đã chép admin sang một lần, nên **mật khẩu và authenticator của console chung
+  là của console `aipf-of` cũ**.
+- **Đã deploy (2026-12-17):** `aipf-of`, `aipf-otlx` và `aipf-console`. Thứ tự: các dự án trước, console sau.
+  `aipf-of` mất khoảng 17 phút (dựng và đẩy image), `aipf-otlx` khoảng 3 phút, console dưới một phút. Worker mới trả
+  lời chập chờn trong khoảng một phút đầu. Lấy địa chỉ bằng `AIPF_ENV=console providers/cloudflare/aipf.sh console`.
+- **Đã kiểm trên bản đang chạy:** không đăng nhập thì mọi lời gọi API của console nhận 401, API console của riêng
+  dự án nhận 404 (kể cả khi gửi header giả), địa chỉ console cũ chuyển hướng sang console chung. Với một viewer tạm
+  (tạo cho lần kiểm, đã xoá): đăng nhập, danh sách dự án kèm role, overview của cả hai, 403 khi viewer ghi, dự án
+  mất khỏi danh sách khi người đó không còn là thành viên, và 401 ở mọi nơi khi người đó bị disable ở console.
+- **Đã kiểm trên trình duyệt** (Chrome headless, một viewer tạm thứ hai, đã xoá): mở link vào một dự án khi chưa
+  đăng nhập thì sau khi đăng nhập quay lại đúng màn hình đó; màn hình chung hiện cả hai dự án kèm role, ô "Give
+  work" (từ chối với viewer), "Working now" và "Needs a person"; mọi màn hình của một dự án, trang run OF-5 với dữ
+  liệu thật, đường quay về màn hình chung, dự án còn lại, trang báo dự án không tồn tại, và bề rộng điện thoại.
+  Lượt kiểm tìm ra hai lỗi hiển thị trên điện thoại, đã sửa (`78260b4`, `ce78ebb`): dòng tóm tắt bắt đầu bằng dấu
+  chấm giữa, và nhãn của run đang chờ tràn ra ngoài thẻ. Chỉ deploy lại `aipf-console` vì nó phục vụ trang; hai dự
+  án vẫn chạy `2ac39b6`.
+- **Chưa kiểm** (cần chính chủ dự án đăng nhập, hoặc một run thật): giao việc từ màn hình chung (việc này tạo work
+  item và run thật), mở claude.ai từ đó, đính kèm file.
+
+### Vai trò và môi trường của run (aipf-sdlc `6131bb6`, `e495f63`, 2026-12-17)
+
+- Designer chỉ chạy khi PM agent nói work item cần thiết kế, hoặc khi run yêu cầu.
+- Tester kiểm cả story lẫn bản release trong một phiên sau khi deploy staging; không còn operator agent.
+- Reviewer không chuẩn bị lại môi trường và không duyệt trước khi các kiểm tra của chính nó xong. Reviewer và bước
+  nghiệm thu của PM agent vẫn là hai phiên riêng.
+- **Môi trường chuẩn bị một lần cho mỗi run** (Cloudflare): khi run bắt đầu, một Builder chuẩn bị nhánh gốc; mọi
+  phiên của run khởi động từ một bản sao của nó, mỗi phiên vẫn có container riêng. Run sau trên cùng commit và cùng
+  image dùng lại bản lưu trong ba ngày. Phiên nào không có bản lưu thì tự chuẩn bị như trước.
+- **Chưa có run thật nào sau các thay đổi này.** Số để so: OF-5 mất 1423 s trên 2837 s cho việc chuẩn bị môi trường.
 
 Giới hạn còn lại:
 
@@ -263,11 +301,13 @@ Giới hạn còn lại:
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
-`AIPF_ENV=on-thi-lai-xe` hoặc `AIPF_ENV=open-font`.
+`AIPF_ENV=on-thi-lai-xe` hoặc `AIPF_ENV=open-font`; `AIPF_ENV=console` là console chung (chỉ có `up`, `deploy`,
+`console`, `console-user`, `logs`, `down`).
 
 | Việc | Cách làm |
 |---|---|
-| Giao việc | Console > "Start a run": nhập mã issue có sẵn, hoặc chọn "A new work item" rồi viết tóm tắt và mô tả. Hoặc gắn nhãn `aipf` cho issue trong Jira |
+| Giao việc | Console chung > màn hình chính: chọn dự án, viết yêu cầu thô (kèm file) hoặc nhập mã issue có sẵn. Hoặc gắn nhãn `aipf` cho issue trong Jira |
+| Thêm người | `AIPF_ENV=console … console-user create EMAIL --out FILE`, rồi `AIPF_ENV=<dự án> … console-user member EMAIL --group …` cho từng dự án người đó được vào |
 | Theo dõi | Console, hoặc `aipf.sh status`, `sessions`, `logs` |
 | Agent hỏi | Trả lời trên console, hoặc `aipf.sh answer` |
 | Duyệt code | Console, sau khi CI qua. Duyệt rồi AIPF mới merge |
@@ -369,14 +409,14 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 10. **Dọn Jira của OF-1:** OF-1 đang ở "Done" (workflow của OF không cho rời "Done") và mang nhãn
     `aipf-needs-person`; OF-2 là ticket `[Dev]` của lần thử đầu, còn "In Progress"; OF-4 `[Staging]` còn
     "In Progress"; OF-3 `[Dev]` đã "Done".
-11. **Một việc mới để kiểm tester, operator và UAT:** run đã escalated không chạy tiếp được, và chạy lại OF-1 thì
-    developer không còn gì để sửa (nhánh `staging` đã có thay đổi, đi trước `main` 2 commit).
+11. **Tester, operator và UAT đã chạy thật ở run OF-5** (2026-12-17). Việc mới tiếp theo dùng để đo flow mới
+    (mục 15).
 12. **Kiểm lại hai điểm `./font compare`** (0,606 và 0,819) ở máy có ảnh `ref/`.
 13. **Ba giá trị mặc định của PR 4 (run OF-5)** trước khi release `staging` → `main`: tên họ font "Thần Nhân", giấy phép
     OFL-1.1, không có ảnh bìa gốc.
-14. **Thử console nhiều dự án:** đăng nhập một console, chọn dự án kia ở thanh trên cùng hoặc ở ô Repository của
-    khung Start work.
-15. **Vai trò trong flow:** các đề xuất gộp designer vào PM agent cho việc nhỏ, gộp tester và operator thành một phiên
-    sau deploy, và giảm thời gian chuẩn bị môi trường của reviewer đang chờ quyết định.
+14. **Thử console chung:** mở địa chỉ của `aipf-console`, đăng nhập bằng mật khẩu và authenticator của console
+    `aipf-of` cũ, rồi giao một việc từ màn hình chính (mục 3, "Một console cho mọi dự án").
+15. **Vai trò trong flow:** đã quyết và đã làm (mục 3, "Vai trò và môi trường của run"). Cần một việc mới để đo
+    trên run thật.
 16. **Ảnh `ref/` của các họ font cũ trên cloud**, đường dẫn Arial của macOS trong ba công cụ, `dnsutils` cho
     `./font audit`, và các lệnh ở máy chưa commit của `open-font`.
