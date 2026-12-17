@@ -181,6 +181,75 @@ Sau đó run **dừng và chuyển cho người (escalated)** ở bước deploy
 - PM agent và reviewer không chạy lại được `./font compare` (ảnh `ref/` không có trên cloud), nên hai điểm so sánh
   developer báo (0,606 và 0,819) chưa ai kiểm.
 
+### Run thứ ba: OF-5 trên `aipf-of` (2026-12-17, 04:12 đến 05:39 UTC)
+
+Việc đầu tiên được giao đúng kiểu product owner: chủ dự án gõ yêu cầu thô và đính kèm ảnh ngay trên console
+(bản sản phẩm `fc1f770`), AIPF tạo OF-5, PM agent viết lại thành story có AC. Claude Code theo gói Claude, Sonnet 5.5.
+Kết quả: run **xong (`done`)** sau khoảng 87 phút, đi hết mọi vai trò và UAT. Đây là lần đầu tester, operator và
+UAT chạy trên một run thật có nhánh `staging`.
+
+| Phiên | Thời gian (trong đó chuẩn bị môi trường) | Kết quả | Chi phí ước tính |
+|---|---|---|---|
+| pm #1 | 39 s | viết story và AC | $0,20 |
+| designer #1 | 35 s | `ready` | $0,13 |
+| developer #1 | 469 s (177 s) | mở PR 3 | $1,35 |
+| reviewer #1 | 454 s (417 s) | `approve` | $0,17 |
+| pm #2 (nghiệm thu) | 33 s | `escalate` | $0,14 |
+| tester #1 | 50 s | `pass` | $0,19 |
+| operator #1 | 40 s | `healthy` | $0,25 |
+| developer #2 | 206 s (182 s) | hỏi người | $0,11 |
+| developer #3 | 447 s (175 s) | mở PR 4 | $0,52 |
+| reviewer #3 | 936 s (472 s) | `approve` | $0,34 |
+| pm #3 (nghiệm thu) | 37 s | `approve` | $0,16 |
+| tester #3 | 57 s | `pass` | $0,25 |
+| operator #3 | 34 s | `healthy` | $0,14 |
+
+- Model: 13 phiên, khoảng $3,94 theo giá niêm yết, không tính tiền thật. Các phiên chạy tổng cộng 2837 s, trong đó
+  **1423 s (50%) là chuẩn bị môi trường** của developer và reviewer (175 đến 472 s mỗi phiên).
+- Run có 3 lượt developer, 2 vòng, 2 PR (PR 3 rồi PR 4), ticket `[Dev]` OF-6 và `[Staging]` OF-7, hai lần chủ dự án
+  yêu cầu sửa ở bước UAT. Chủ dự án chấp nhận UAT ở vòng hai.
+- **Vì sao phải làm hai vòng:** PM agent ghi "không đưa lên trang web" vào phần ngoài phạm vi, nên sau vòng một chủ dự
+  án mở staging mà không thấy gì để kiểm. Yêu cầu sửa ở UAT mới đưa họ font lên trang.
+- **Điều cần chủ dự án quyết trước production:** PR 4 công bố họ font với ba giá trị mặc định chưa ai xác nhận: tên
+  "Thần Nhân", giấy phép OFL-1.1, không có ảnh bìa gốc. Chúng sẽ lên production ở lần release `staging` → `main` kế tiếp.
+- **Điều run này cho thấy cần sửa** (đã sửa trong sản phẩm, `bb490f4` đến `baf7b1d`, CI 621 test):
+  - Reviewer, PM agent (nghiệm thu) và tester không xem được file developer để lại (font đã dựng, ảnh chụp), nên duyệt
+    bằng suy luận. Nay mỗi agent nhận file của các agent trước trong `.aipf/outputs/` và phải tự mở ra đánh giá; khung
+    UAT trên console hiện file của mọi vai trò, không chỉ tester và operator.
+  - Tester báo `pass` khi AC 2, 4, 5, 7 chưa kiểm; PM agent duyệt khi AC 4 "không kiểm được" và AC 5 "suy ra".
+    Prompt của hai vai trò nay cấm điều đó: AC chưa kiểm được thì phải nói rõ và không được tính là đạt.
+  - PM agent viết AC mà không ai kiểm được trên cloud, và không nói chủ dự án sẽ kiểm bằng cách nào. Story nay có
+    mục **How the person checks it**.
+  - Hướng dẫn UAT của tester bảo chủ dự án chạy lệnh ở máy và có bước chờ lỗi 404. Prompt nay yêu cầu các bước
+    làm được bằng trình duyệt trên staging.
+  - Title của OF-5 mất dấu nháy đóng; ghi chú gửi PR có hai dấu chấm; ticket môi trường giữ title là yêu cầu thô
+    (nay được đổi theo title PM agent viết); PM agent trả lời bằng tiếng Anh ở vòng ba (nay theo ngôn ngữ của yêu cầu).
+- **Chưa sửa:** reviewer #3 duyệt khi bản build của chính nó chưa xong, và mất 936 s cho một PR 69 dòng; mỗi phiên
+  developer và reviewer mất 3 đến 8 phút chuẩn bị môi trường; operator hai lần thấy
+  `getaddrinfo ENOTFOUND workers.cloudflare.com` trong log staging; deployment này chưa có knowledge base và
+  memory của dự án còn trống; sandbox nhẹ (PM, designer, tester, operator) không có môi trường của repo.
+- OF-5 trên Jira vẫn mang title thiếu dấu nháy; OF-6 và OF-7 vẫn mang title là yêu cầu thô (bản sửa chỉ áp dụng cho run sau).
+
+### Nhiều dự án trong một console (aipf-sdlc `baf7b1d`, 2026-12-17)
+
+Trước đây muốn giao việc cho repo nào thì phải mở console của deployment đó. Nay `PROJECTS` trong `settings.env`
+nêu tên các deployment khác (ví dụ `PROJECTS=aipf-otlx` ở `open-font` và `PROJECTS=aipf-of` ở `on-thi-lai-xe`):
+
+- Thanh trên cùng của console có ô chọn dự án; khung Start work có ô **Repository** để chọn repo ngay chỗ viết yêu
+  cầu; việc đang chờ ở dự án khác hiện thành nút mở thẳng Inbox của dự án đó. Địa chỉ có dạng `/console?p=<dự án>`.
+- Lời gọi cho dự án khác đi từ Worker mà người dùng đã đăng nhập sang Worker kia qua service binding (entrypoint
+  `Console`, không có địa chỉ công khai), kèm email của người đó. Dự án nhận lời gọi chỉ nhận từ dự án mà chính nó
+  nêu tên, và tính quyền theo bảng user của riêng nó.
+- **Hệ quả về bảo mật:** một lần đăng nhập ở dự án này (mật khẩu và TOTP của dự án này) mở được dự án kia cho cùng
+  email, với role của email đó ở dự án kia. Chỉ nối những dự án mà cùng một nhóm người được phép vào.
+- Work item, run, memory, knowledge base, login Claude và chi phí vẫn riêng từng dự án.
+- **Đã deploy (2026-12-17):** `aipf-of` và `aipf-otlx` đều chạy `baf7b1d` và nêu tên nhau; hai bên có cùng một admin.
+  Thứ tự deploy: `aipf-of` chưa có `PROJECTS`, rồi `aipf-otlx` với `PROJECTS=aipf-of`, rồi `aipf-of` với
+  `PROJECTS=aipf-otlx`. Lần deploy đầu của `aipf-of` phải chạy ba lần vì registry timeout khi đẩy image.
+- **Đã kiểm trên bản đang chạy:** không có đăng nhập thì danh sách dự án, lời gọi sang dự án khác và lời gọi mang
+  header giả đều nhận 401. **Chưa kiểm:** ô chọn dự án và việc giao việc sang repo khác trên trình duyệt (cần chủ dự
+  án đăng nhập); việc chuyển file giữa các agent (`.aipf/outputs/`) chưa chạy trên một run thật.
+
 Giới hạn còn lại:
 
 - Ảnh `ref/` của `open-font` chỉ ở máy: `compare`, `fit`, `measure` không chạy trên cloud.
@@ -303,3 +372,11 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 11. **Một việc mới để kiểm tester, operator và UAT:** run đã escalated không chạy tiếp được, và chạy lại OF-1 thì
     developer không còn gì để sửa (nhánh `staging` đã có thay đổi, đi trước `main` 2 commit).
 12. **Kiểm lại hai điểm `./font compare`** (0,606 và 0,819) ở máy có ảnh `ref/`.
+13. **Ba giá trị mặc định của PR 4 (run OF-5)** trước khi release `staging` → `main`: tên họ font "Thần Nhân", giấy phép
+    OFL-1.1, không có ảnh bìa gốc.
+14. **Thử console nhiều dự án:** đăng nhập một console, chọn dự án kia ở thanh trên cùng hoặc ở ô Repository của
+    khung Start work.
+15. **Vai trò trong flow:** các đề xuất gộp designer vào PM agent cho việc nhỏ, gộp tester và operator thành một phiên
+    sau deploy, và giảm thời gian chuẩn bị môi trường của reviewer đang chờ quyết định.
+16. **Ảnh `ref/` của các họ font cũ trên cloud**, đường dẫn Arial của macOS trong ba công cụ, `dnsutils` cho
+    `./font audit`, và các lệnh ở máy chưa commit của `open-font`.
