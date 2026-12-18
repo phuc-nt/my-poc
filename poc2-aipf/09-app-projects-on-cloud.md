@@ -476,7 +476,23 @@ Chủ dự án quyết ba điểm còn chờ sau run OF-14, rồi yêu cầu th�
 - **Deploy (2026-12-18):** `aipf-console` 17 giây, `aipf-otlx` 3 phút 17 giây, `aipf-of` thành công ở lần thử thứ 7
   (sáu lần timeout khi push layer lớn của image lên registry, mỗi lần khoảng 15 phút). Chủ dự án hỏi cách gom phần
   chung về `aipf-console`; hai mức đã nêu (tách image thành base chung và lớp riêng của repo; hoặc một Worker chạy
-  control plane cho mọi dự án), chờ chủ dự án chọn.
+  control plane cho mọi dự án). Chủ dự án chọn mức 1 và bảo lưu mức 2 vào backlog.
+- **Image tách làm ba và `deploy --all` (2026-12-19, sản phẩm `8b63592`, CI xanh, đã deploy).** Nguyên nhân deploy
+  chậm: mỗi lần deploy clone lại repo nên setup và unit test của repo chạy lại (open-font: 305 giây), và image được
+  build, push năm lần (mỗi container class một lần). Nay có ba image đặt tên theo nội dung: `aipf-base` (công cụ
+  chung của mọi dự án), `<app>-env` (`main` của repo đã setup và test, tên theo commit), `<app>-box` (runner của
+  platform, push một lần cho cả năm class). Deploy chỉ build và push phần đổi nội dung; registry đã có image thì
+  không build, không push, container giữ nguyên. Một lệnh cho cả ba Worker:
+  `AIPF_ENV=console providers/cloudflare/aipf.sh deploy --all`. `IMAGE_SALT` trong `settings.env` buộc build lại cả
+  ba. **Đo được:** lần deploy đầu trên image mới 20 phút 46 giây (`aipf-otlx` 2 phút 41 giây, environment build 35
+  giây; `aipf-of` 17 phút 44 giây, environment build 355 giây, push lỗi hai lần ở registry rồi qua ở lần ba; console
+  21 giây); lần hai không đổi gì 2 phút 11 giây cho cả ba (56, 54 và 21 giây), không container application nào bị
+  sửa. Chỉ đổi runner: chỉ build lại box, 1 giây ở local (chưa đo push). **Chưa kiểm:** container khởi động trên
+  Cloudflare từ image mới (run kế tiếp sẽ cho thấy; ở local image chạy và runner load được). Các repository cũ theo
+  từng class trong registry và image Docker cũ ở máy local chưa dọn.
+- **Mức 2 (bảo lưu):** một Worker giữ control plane của mọi dự án, mỗi repo chỉ còn image runtime, Worker `-uat` và
+  dữ liệu. Ghi trong backlog của sản phẩm (`docs/control-plane-backlog.md`), chưa lên lịch. Cái giá: secret của mọi
+  dự án nằm trong một Worker, một lần deploy hỏng dừng mọi dự án, địa chỉ webhook đổi, sửa lớn.
 
 ## 4. Vận hành
 
@@ -614,9 +630,10 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 22. **Sau run OF-14 (2026-12-18):** (a) đến (d) và phần đo thời gian rollout đã làm và đã deploy (mục 3, "Đợt sửa
     sau run thứ bảy"); cần một run mới để đo. (e) đã quyết: PM agent duyệt mọi PR (`PERSON_REVIEWS=none`); (f) đã quyết: ảnh `ref/` nằm trong repository,
     sáu mẫu làm trên cloud vẫn chưa có ảnh.
-23. **Run đầu tiên trên OpenCode qua OpenRouter** (mục 3, "Ba quyết định ngày 2026-12-18 và lựa chọn harness"): chủ
-    dự án lưu key bằng `AIPF_ENV=<tên> providers/cloudflare/aipf.sh openrouter-key`, cho phép engine bằng
-    `engines allow opencode`, đặt chế độ privacy trong tài khoản OpenRouter, rồi chọn harness ở màn hình giao việc.
+23. **Run đầu tiên trên OpenCode qua OpenRouter** (mục 3, "Ba quyết định ngày 2026-12-18 và lựa chọn harness"): key
+    đã lưu trên cả hai Worker và engine `opencode` đã được cho phép ở cả hai dự án (2026-12-18, làm theo yêu cầu của
+    chủ dự án; gỡ bằng `openrouter-key remove` và `engines deny opencode`). Còn lại của chủ dự án: đặt chế độ privacy
+    trong tài khoản OpenRouter, rồi chọn harness ở màn hình giao việc.
     Với `open-font` cần quyết trước việc ảnh `ref/` có được tới model đọc ảnh hay không.
 24. **`PERSON_REVIEWS=none` ở cả hai dự án:** xem lại nếu muốn người vẫn đọc PR đụng CI, `.aipf/`, chỉ dẫn của
     agent hoặc dependency (đổi một dòng trong `settings.env`, rồi deploy).

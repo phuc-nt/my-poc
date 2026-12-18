@@ -1593,4 +1593,16 @@ it to the run's model. Checked in the real session image against a local stand-i
 $0.0018525 for 1,000 tokens in and 100 out at $1.425 and $4.275 per million, an undeclared one counts $0. Not checked: a
 real call through OpenRouter, the form in a browser, a run. With this provider the prompts and what the agents read go to
 OpenRouter and the routed provider; a model that reads images could be sent the font project's reference images, against
-that repository's own rule, unless the owner allows it.
+that repository's own rule, unless the owner allows it. On 2026-12-18 the owner had the key stored on both projects'
+Workers and the engine allowed in both.
+
+**The image in three parts (2026-12-19).** A deploy used to clone the repository anew, so the repository's setup and unit
+tests ran on every deploy (305 s for the font project) and the image was built and pushed once per container class. The
+image is now three, each named after its content: the tools every project shares, the repository's `main` set up and
+tested (named by its commit), and the platform's runner on top, pushed once for all five classes. A deploy builds and
+pushes only what changed, and `deploy --all` deploys every project of a console, then the console. Measured: 20 min 46 s
+for the first deploy of the two projects and the console on the new images (the font project's environment built in
+355 s, two failed pushes before the third passed), then 2 min 11 s for all three with nothing changed, with no build, no
+push and no container application edited. Not checked: a container started on the platform from the new image. Moving
+every project's control plane into one Worker is kept in the product's backlog, not scheduled: it would put every
+project's secrets in one Worker.
