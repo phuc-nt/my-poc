@@ -507,8 +507,9 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     trên run thật.
 16. **Ảnh `ref/` của các họ font cũ trên cloud**, đường dẫn Arial của macOS trong ba công cụ, `dnsutils` cho
     `./font audit`, và các lệnh ở máy chưa commit của `open-font`.
-17. **Thêm transition trong workflow Jira của OF** để work item rời được "Approved" và "Done" về "In Progress"
-    (hoặc "To Do"). Chưa thêm thì run mới vẫn chạy, console ghi work item đang nằm ở trạng thái nào.
+17. **Transition trong workflow Jira của OF: đã xong (2026-12-18).** Chủ dự án đồng ý, transition "Reopen" được
+    mở rộng qua API để đi từ "Approved", "Done" và "Cancelled" về "Open"; run mới đưa work item Open → In
+    Progress. Chưa thấy trên run thật.
 18. **Đọc `.aipf/memory/project.md` trên nhánh `staging` của `open-font`:** danh sách việc đã cho phép sẵn và
     việc vẫn của chủ repo được viết từ các chỉ dẫn của chủ dự án; sửa nếu chưa đúng ý.
 19. **Giao một việc mới trên `open-font`** để đo đợt cải tiến ngày 2026-12-18 (mục 3), và bật nút chuông của
