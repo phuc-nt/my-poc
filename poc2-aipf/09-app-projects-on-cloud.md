@@ -335,6 +335,56 @@ Giới hạn còn lại:
   build chạy hết dù reviewer đã yêu cầu sửa; tester không để lại mục `## UAT guide` (lần thứ hai) và không mở
   staging bằng trình duyệt; work item nằm ở Approved từ lần dọn trước nên agent không chuyển trạng thái được.
 
+### Đợt cải tiến sau run thứ sáu (aipf-sdlc `ae6342e` đến `0d3a659`, CI 700 test, 2026-12-18)
+
+Chủ dự án duyệt cả chín đề xuất sau run thứ sáu và thêm hai quy tắc: prompt của từng vai trò dùng chung cho mọi
+dự án, còn quy tắc riêng của dự án nằm trong project memory lưu ngay trong repo; mỗi vai trò giữ một session xuyên
+suốt run.
+
+- **Prompt theo vai trò, quy tắc theo dự án (`ae6342e`).** `registry/roles/*.md` không nhắc tên dự án nào. Quy
+  tắc của dự án là các note trong `.aipf/memory/` của repo (`project.md` đứng đầu), đọc từ nhánh gốc
+  (`staging`), đưa vào prompt của mọi session và chép vào store khi run bắt đầu. Đổi harness thì các note vẫn đi
+  theo repo. Thứ tự ưu tiên: quy tắc của vai trò, project memory, tài liệu vận hành của repo (`AGENTS.md`), chỉnh
+  sửa của người, work item, handoff. Quy tắc "staging không phải phát hành" nằm ở phần chung của mọi vai trò. Sửa
+  file trong `.aipf/` vẫn là thay đổi cần người duyệt.
+- **Một session cho mỗi vai trò trong một run (`ae6342e`).** Lần chạy sau của một vai trò (developer lần thử kế
+  tiếp, PM lúc nghiệm thu, reviewer và tester vòng sau) tiếp tục cuộc trò chuyện của lần trước: file session của
+  engine được lưu cùng transcript và đặt lại vào container kế tiếp. Engine không resume được thì bắt đầu lại từ
+  handoff. Các vai trò không dùng chung một session: vai trò viết code không tự duyệt PR của mình.
+- **Tester (`ae6342e`).** UAT guide là một file (`$AIPF_REVIEW_DIR/uat-guide.md`); tester pass mà không có file
+  thì platform hỏi lại một lần. Tester mở staging bằng lệnh chụp màn hình mà project memory chỉ ra, mỗi tiêu chí
+  cần nhìn bằng mắt một ảnh; ảnh hiện ở màn hình UAT cùng các output khác. Ảnh đính kèm của work item có trong
+  workspace của mọi vai trò.
+- **Câu hỏi có sẵn đáp án (`a479cc0`).** Agent hỏi kèm 2 đến 4 phương án; console hiện mỗi phương án một nút và
+  một ô ghi chú. Vẫn trả lời bằng chữ tự do được.
+- **Push notification (`de5bf86`).** Bật bằng nút chuông của console ("Notify me when a run waits", mặc định
+  tắt). Web Push không mang nội dung: không thông tin nào của run đi qua dịch vụ push. iOS cần thêm console vào
+  Home Screen.
+- **Dừng CI và image build khi reviewer yêu cầu sửa (`7199db7`).** Chỉ khi developer agent chắc chắn sẽ sửa (PM
+  agent là người duyệt, không đổi dependency hay file được bảo vệ, còn lượt thử). Phép kiểm bị dừng ghi là
+  `stopped`.
+- **Mở lại work item khi có run mới (`b9ac9c4`).** Workflow của tracker không có đường quay lại thì run vẫn
+  chạy, console ghi work item đang nằm ở trạng thái nào.
+- **Thời gian từng phase của build, CI dùng lại môi trường của run (`64f53f0`).** Console liệt kê thời gian từng
+  phase dưới timeline. CI lấy lại môi trường đã chuẩn bị của run và bỏ lệnh setup khi các file quyết định
+  dependency không đổi. Deploy staging (428 giây ở run thứ sáu) mới được đo theo phase, chưa rút ngắn.
+- **Sửa lỗi khôi phục môi trường (`0d3a659`).** CI trên `main` đỏ một lần: `tar` thoát trước khi luồng giải nén
+  kết thúc nên bước khôi phục báo lỗi dù archive nguyên vẹn. Đã sửa và thêm test; tái hiện trong Docker 20/20 lần
+  lỗi trước khi sửa, 0/20 sau khi sửa.
+- **`open-font`, nhánh `staging` (`93102ac`).** `.aipf/memory/project.md` gồm: nhánh và môi trường; việc giao
+  qua AIPF đã cho phép sẵn, không hỏi lại (nhánh `agent/<KEY>`, PR vào `staging`, đưa họ font mới hoặc bản nháp
+  lên site với các giá trị mặc định của repo); việc vẫn của chủ repo (`main` và production, đổi giấy phép hoặc tên
+  họ đã lên production, xoá, đổi visibility, ảnh bìa gốc, thu thêm dữ liệu người xem, đưa font lên site khác), ghi
+  vào mục "Cần chủ repo quyết" thay vì dừng run để hỏi khi phần còn lại vẫn lên staging được; ảnh mẫu; ảnh
+  developer để lại; lệnh chụp màn hình của tester; các phép kiểm. `AGENTS.md` trỏ tới file này.
+  `.aipf/environment.yaml` đặt `CLOUDFLARE_CF_FETCH_ENABLED: "false"` để hết dòng `ENOTFOUND` trong log staging.
+  `main` của `open-font` không đổi.
+- **Deploy.** Ngày 2026-12-18 (07:10 đến 07:37 UTC) lên `aipf-otlx`, `aipf-console` và `aipf-of` cùng các Worker `-uat`, lúc không có session nào chạy. `aipf-of` phải thử ba lần: image (1,16 GB) build xong nhưng hai lần đầu registry không trả lời kịp khi chốt một layer lớn. Mỗi lần deploy clone mới `main`, thư mục `.git` khác đi nên layer cài đặt bị build và upload lại từ đầu.
+- **Chưa kiểm trên run thật:** một session cho mỗi vai trò (mới có unit test; session Remote Control của
+  developer chưa lưu cuộc trò chuyện), lệnh chụp màn hình của tester trong sandbox trên cloud, push notification
+  trên trình duyệt thật, dừng CI khi reviewer yêu cầu sửa, CI dùng lại môi trường của run. Chưa có knowledge base
+  cho `aipf-of`.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -457,3 +507,13 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     trên run thật.
 16. **Ảnh `ref/` của các họ font cũ trên cloud**, đường dẫn Arial của macOS trong ba công cụ, `dnsutils` cho
     `./font audit`, và các lệnh ở máy chưa commit của `open-font`.
+17. **Thêm transition trong workflow Jira của OF** để work item rời được "Approved" và "Done" về "In Progress"
+    (hoặc "To Do"). Chưa thêm thì run mới vẫn chạy, console ghi work item đang nằm ở trạng thái nào.
+18. **Đọc `.aipf/memory/project.md` trên nhánh `staging` của `open-font`:** danh sách việc đã cho phép sẵn và
+    việc vẫn của chủ repo được viết từ các chỉ dẫn của chủ dự án; sửa nếu chưa đúng ý.
+19. **Giao một việc mới trên `open-font`** để đo đợt cải tiến ngày 2026-12-18 (mục 3), và bật nút chuông của
+    console nếu muốn nhận push notification.
+20. **Nguồn tài liệu cho knowledge base của `aipf-of`** (chưa có), và có muốn đúng một session cho cả run hay
+    không (hiện mỗi vai trò một session).
+21. **Release production** những gì đang ở `staging` của `open-font` (hai họ font của run OF-5 và OF-8, project
+    memory, phần sửa `AGENTS.md`): chủ dự án tự bấm.
