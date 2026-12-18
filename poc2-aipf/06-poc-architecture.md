@@ -1554,3 +1554,22 @@ role and the second developer session (a one-line fix) left no file, so the owne
 from the `main` in the image, a loss of about 15 s only, since the repository's own build steps are the 200 s parts; (7) one
 acceptance criterion (a comparison against reference images) could not be measured in the sandbox. About 20 of the 58 min
 were avoidable. Not exercised: answers to pick with a question, the push notification, the reopening of a work item.
+
+**The fixes after that run (2026-12-18, aipf-sdlc `ace7ae6` to `c456d91`, CI 712 tests, deployed the same day).** Five of
+the seven findings are built; none is measured on a run yet. (1) Cost: the Claude Code CLI reports the cost of the whole
+conversation in every `result` event, also after a resume, while its token counts are per turn. The runner now keeps the
+conversation's total in the session record, hands it to the role's next session, and counts for a session only what that
+session added. The first resumed session after the deploy still shows the whole conversation once, because the record written
+before holds no total. (2) The end of a session: a role's final reply that carries its `Verdict:` line, or the line
+`Session: done` for a role without one, is the closing reply. If the engine is still there 20 s later (background commands it
+left running), the runner stops it and records which commands were running; the reply and the verdict stay as written. The
+role prompts say so. (3) CI: after the checkout, a CI build asks the control plane whether the run's CI passed on this commit;
+if so it runs nothing and the console shows "CI passed on this commit earlier in the run, not run again". Only a passed CI is
+kept, per run, and a build cannot name another run. (4) The review panel and the UAT screen show, for each role, its latest
+session that left files, and say when a later attempt of the role left none; a resumed session is told that its review
+directory is empty again. (5) The staging deploy prints the seconds of each of its steps (download, unpack, database,
+release, stop, start), so the next run shows where the 423 s went. Left with the owner: the guarded `AGENTS.md` of the font
+project and the reference images in the sandbox. The sign-in question of that day: a person has one account at the hub
+(password and authenticator) and a role in each project, so the first account made for one project opens every project that
+lists the person; that is how it was built, and the unused sign-in values in the projects' own stores wait for the owner's
+word to be cleared.

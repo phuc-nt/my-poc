@@ -412,6 +412,32 @@ suốt run.
 - **Chưa gặp trong run này:** câu hỏi kèm lựa chọn, push notification (chưa trình duyệt nào đăng ký), mở lại
   work item.
 
+### Đợt sửa sau run thứ bảy (aipf-sdlc `ace7ae6` đến `c456d91`, CI 712 test, deploy 2026-12-18)
+
+Năm trong bảy điểm của run OF-14 đã làm và đã deploy lên `aipf-console`, `aipf-otlx`, `aipf-of`. Chưa điểm nào được đo
+trên run thật.
+
+- **Chi phí của session:** Claude Code báo chi phí cộng dồn của cả cuộc trò chuyện trong mỗi `result`, kể cả sau khi
+  nối tiếp; token thì theo từng lượt. Runner giữ tổng của cuộc trò chuyện trong bản ghi session, chuyển cho session
+  sau của cùng vai trò, và chỉ tính cho mỗi session phần nó thêm vào. Session nối tiếp đầu tiên sau lần deploy này
+  vẫn hiện cả cuộc trò chuyện một lần, vì bản ghi cũ chưa có tổng.
+- **Kết thúc session:** câu trả lời cuối có dòng `Verdict:` của vai trò, hoặc dòng `Session: done` với vai trò
+  không có verdict, là câu kết. Sau 20 giây mà engine còn chạy (vì lệnh nền còn sót) thì runner dừng engine và ghi
+  lại các lệnh đó; nội dung và verdict giữ nguyên. Prompt của các vai trò đã nêu quy ước này.
+- **CI:** sau bước checkout, CI hỏi control plane xem CI của chính run này đã qua trên commit đó chưa. Đã qua thì
+  không chạy lại, console ghi "CI passed on this commit earlier in the run, not run again". Chỉ CI thành công mới
+  được ghi, theo từng run.
+- **Bảng review và màn hình UAT:** với mỗi vai trò, hiện file của session gần nhất có để lại file, và ghi rõ khi
+  lần làm sau không để lại file nào. Session nối tiếp được báo là thư mục review đã trống, cần để lại file lần nữa.
+- **Deploy staging:** log in số giây của từng bước (download, unpack, database, release, stop, start). Run sau sẽ
+  cho biết 423 giây rollout nằm ở bước nào; chưa tối ưu gì.
+- **Audit trail:** hai thao tác admin trong cùng một mili-giây giữ đúng thứ tự (một test trên CI thỉnh thoảng fail vì
+  điểm này).
+- **Đăng nhập (câu hỏi của chủ dự án):** xác thực theo người dùng, một tài khoản ở `aipf-console` (mật khẩu và
+  authenticator); quyền theo từng dự án, lấy từ bảng `users` của dự án đó. Tài khoản đầu tiên được tạo cho `aipf-of`
+  nên mở được mọi dự án có tên người đó. Mật khẩu và TOTP còn sót trong bảng `users` của hai dự án không còn được
+  dùng; chờ chủ dự án đồng ý thì xoá.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -545,7 +571,6 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     không (hiện mỗi vai trò một session).
 21. **Release production** những gì đang ở `staging` của `open-font` (hai họ font của run OF-5 và OF-8, phần làm mịn
     của OF-14, project memory, phần sửa `AGENTS.md`): chủ dự án tự bấm.
-22. **Sau run OF-14 (2026-12-18), chưa sửa gì, chờ chủ dự án:** (a) sửa bảng review để hiện file của session gần
-    nhất có file; (b) sửa cách tính chi phí của session nối tiếp; (c) đóng session khi đã có kết quả và chỉ còn
-    monitor cũ; (d) bỏ qua CI khi commit đã qua CI trong cùng run; (e) cho PM agent duyệt PR chỉ sửa mục "Hiện
+22. **Sau run OF-14 (2026-12-18):** (a) đến (d) và phần đo thời gian rollout đã làm và đã deploy (mục 3, "Đợt sửa
+    sau run thứ bảy"); cần một run mới để đo. Còn chờ chủ dự án: (e) cho PM agent duyệt PR chỉ sửa mục "Hiện
     trạng" của `AGENTS.md`, hoặc chuyển các số đo đó ra file khác; (f) ảnh `ref/` cho `./font compare` trên cloud.
