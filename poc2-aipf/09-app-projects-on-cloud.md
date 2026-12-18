@@ -310,6 +310,18 @@ Giới hạn còn lại:
 - File đính kèm lúc giao việc là một `.textClipping` (154 byte), không phải ảnh; developer phải hỏi lại.
 - Dấu vết của run đã xoá để test lại: PR đóng, nhánh xoá, data trong store xoá, work item về Open, item Dev huỷ.
 
+### Run thứ năm: OF-8 lần hai trên `aipf-of` (2026-12-18, 00:05 UTC, tới UAT lúc 00:30)
+
+- Cả luồng chạy thông trong 24 phút: môi trường 184 giây, PM, developer (một lượt), reviewer và CI, PM duyệt PR,
+  merge vào `staging`, deploy, tester pass. 5 session, 1,95 USD theo giá niêm yết.
+- Hai lỗi chủ dự án nêu ở bước UAT: panel UAT không có chỗ nhập feedback (nó nằm trong hộp thoại sau nút bấm);
+  staging không hiện kết quả vì họ font còn là bản nháp, tester không để lại hướng dẫn UAT.
+- Đã sửa ở aipf-sdlc `6ba5928`, `39be486`: panel UAT có ô feedback (Fix và Revert bắt buộc có, Approve tuỳ chọn);
+  prompt của PM, developer, PM duyệt và tester lấy mặc định là kết quả phải nằm đầy đủ trong sản phẩm trên
+  staging, kèm các file output. Staging không phải là phát hành; lên production vẫn do người quyết.
+- Dấu vết đã xoá: run dừng, PR 6 được revert trên `staging`, data trong store xoá, work item trả về yêu cầu gốc,
+  comment xoá, item Staging huỷ. Workflow của Jira không cho từ Approved về Open, nên work item nằm ở Approved.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
