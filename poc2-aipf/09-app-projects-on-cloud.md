@@ -438,6 +438,46 @@ trên run thật.
   nên mở được mọi dự án có tên người đó. Mật khẩu và TOTP còn sót trong bảng `users` của hai dự án không còn được
   dùng; chờ chủ dự án đồng ý thì xoá.
 
+### Ba quyết định ngày 2026-12-18 và lựa chọn harness (aipf-sdlc `f378294`, `0a44094`, `87d74b9`, `902ca26`)
+
+Chủ dự án quyết ba điểm còn chờ sau run OF-14, rồi yêu cầu thử harness OpenCode với model qua OpenRouter.
+
+- **Dữ liệu đăng nhập cũ: đã xoá.** Mật khẩu và TOTP trong bảng `users` của `aipf-of` và `aipf-otlx` được đặt về
+  rỗng. Tài khoản ở `aipf-console` không bị đụng tới.
+- **PM agent duyệt và merge mọi PR; PO/PdM chỉ nghiệm thu UAT.** Setting mới `PERSON_REVIEWS` (cần
+  `PR_APPROVAL=pm`) nêu loại PR vẫn phải tới người: `guarded` (file được bảo vệ: workflow CI, `.aipf/`, chỉ dẫn
+  của agent), `dependencies`, cả hai (mặc định), hoặc `none`. Cả hai dự án đặt `PR_APPROVAL=pm` và
+  `PERSON_REVIEWS=none` (`on-thi-lai-xe` trước đó chưa bật `PR_APPROVAL`). Vẫn tới người: PM agent `escalate`,
+  quá 2 lần trả lại, câu hỏi của agent, package mới thêm (hỏi một lần), credential và cấu hình production, và nút
+  deploy production. Rủi ro đã báo chủ dự án: thay đổi ở CI, `.aipf/`, `AGENTS.md` hay phiên bản dependency vào
+  `staging` mà không có người đọc. Lần deploy đầu fail vì `personReviews is not defined` trong deploy tool, sửa ở
+  `0a44094`. Chưa đo trên run thật.
+- **Ảnh `ref/` của `open-font` nằm trong repository GitHub** (private), nhánh `staging` commit `70c095c`, thêm
+  khoảng 139 MB. Ảnh không lên site public. Sáu mẫu làm trên cloud vẫn chỉ có `ref.json`.
+- **Chọn harness khi giao việc.** Ô Start work và hộp thoại Start a run có hai ô chọn harness và model; Setup ghi
+  mỗi harness đã sẵn sàng chưa và còn thiếu lệnh nào. Claude Code trên Claude subscription vẫn là mặc định. Harness
+  khác chạy mọi agent của run trên một model, và run chỉ nhận model có trong `OPENCODE_MODELS` của deployment.
+- **OpenCode qua OpenRouter.** Model dạng `openrouter/<vendor>/<model>`, key `OPENROUTER_API_KEY`
+  (`aipf.sh openrouter-key`). Hai dự án đặt
+  `OPENCODE_MODELS=openrouter/qwen/qwen4-max,openrouter/~deepseek/deepseek-pro-latest` (model đầu là mặc định, theo
+  chủ dự án). Mỗi lần deploy đọc giá, giới hạn và khả năng đọc ảnh từ danh sách public của OpenRouter (ngày
+  2026-12-18: qwen4-max $1,425 / $4,275 mỗi 1 triệu token in / out, đọc được ảnh; DeepSeek pro $0,66 / $1,98, chỉ
+  text), rồi khai báo cho OpenCode. Lý do: OpenCode 2.2.5 chưa biết model mới và giá trong catalog của nó cũ, mà
+  giới hạn chi phí của session ($3 và $5) tính theo giá này. Lời gọi đặt tên session cũng dùng đúng model của run.
+  Session chỉ nhận key của nhà cung cấp model, không nhận token của Claude subscription.
+- **Đã kiểm:** CI (toàn bộ test, có test mới cho adapter, biến khởi động session, form của console, deploy tool và
+  orchestrator); adapter chạy trong image thật với một server giả thay OpenRouter (chi phí $0,0018525 cho 1000
+  token in và 100 token out, đúng giá khai báo). **Chưa kiểm:** lời gọi thật qua OpenRouter, giao diện trên trình
+  duyệt, một run thật.
+- **Cần lưu ý khi dùng OpenRouter:** prompt, code và mọi thứ agent đọc được gửi tới OpenRouter và nhà cung cấp
+  model. Với `open-font`, qwen4-max đọc được ảnh nên ảnh `ref/` có thể rời khỏi hệ thống, trái quy tắc 2 của
+  `AGENTS.md`, trừ khi chủ dự án cho phép. Session OpenCode không nối tiếp cuộc trò chuyện của vai trò như Claude
+  Code. Mỗi run trên engine khác cần chủ dự án duyệt (engine, model, việc, lý do, chi phí dự kiến).
+- **Deploy (2026-12-18):** `aipf-console` 17 giây, `aipf-otlx` 3 phút 17 giây, `aipf-of` thành công ở lần thử thứ 7
+  (sáu lần timeout khi push layer lớn của image lên registry, mỗi lần khoảng 15 phút). Chủ dự án hỏi cách gom phần
+  chung về `aipf-console`; hai mức đã nêu (tách image thành base chung và lớp riêng của repo; hoặc một Worker chạy
+  control plane cho mọi dự án), chờ chủ dự án chọn.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -572,5 +612,11 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 21. **Release production** những gì đang ở `staging` của `open-font` (hai họ font của run OF-5 và OF-8, phần làm mịn
     của OF-14, project memory, phần sửa `AGENTS.md`): chủ dự án tự bấm.
 22. **Sau run OF-14 (2026-12-18):** (a) đến (d) và phần đo thời gian rollout đã làm và đã deploy (mục 3, "Đợt sửa
-    sau run thứ bảy"); cần một run mới để đo. Còn chờ chủ dự án: (e) cho PM agent duyệt PR chỉ sửa mục "Hiện
-    trạng" của `AGENTS.md`, hoặc chuyển các số đo đó ra file khác; (f) ảnh `ref/` cho `./font compare` trên cloud.
+    sau run thứ bảy"); cần một run mới để đo. (e) đã quyết: PM agent duyệt mọi PR (`PERSON_REVIEWS=none`); (f) đã quyết: ảnh `ref/` nằm trong repository,
+    sáu mẫu làm trên cloud vẫn chưa có ảnh.
+23. **Run đầu tiên trên OpenCode qua OpenRouter** (mục 3, "Ba quyết định ngày 2026-12-18 và lựa chọn harness"): chủ
+    dự án lưu key bằng `AIPF_ENV=<tên> providers/cloudflare/aipf.sh openrouter-key`, cho phép engine bằng
+    `engines allow opencode`, đặt chế độ privacy trong tài khoản OpenRouter, rồi chọn harness ở màn hình giao việc.
+    Với `open-font` cần quyết trước việc ảnh `ref/` có được tới model đọc ảnh hay không.
+24. **`PERSON_REVIEWS=none` ở cả hai dự án:** xem lại nếu muốn người vẫn đọc PR đụng CI, `.aipf/`, chỉ dẫn của
+    agent hoặc dependency (đổi một dòng trong `settings.env`, rồi deploy).

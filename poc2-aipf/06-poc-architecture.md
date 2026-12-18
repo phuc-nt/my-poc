@@ -1573,3 +1573,24 @@ project and the reference images in the sandbox. The sign-in question of that da
 (password and authenticator) and a role in each project, so the first account made for one project opens every project that
 lists the person; that is how it was built, and the unused sign-in values in the projects' own stores wait for the owner's
 word to be cleared.
+
+**The owner's three decisions and the choice of engine (2026-12-18, aipf-sdlc `f378294`, `0a44094`, `87d74b9`, `902ca26`).**
+(1) The unused sign-in values in the two projects' stores are cleared; the hub's account is untouched. (2) The PM agent
+approves and merges every pull request and the owner only does the UAT: a new setting, `PERSON_REVIEWS` (with
+`PR_APPROVAL=pm`), names what still goes to a person (`guarded` files, `dependencies`, both by default, or `none`), and
+both projects run with `none`. A person still gets the PM agent's `escalate`, a third send-back, an agent's question, a
+newly added package, credentials and production configuration, and the production button. The price of `none`: a change to
+CI, `.aipf/`, the agents' instructions or a dependency version reaches `staging` unread by a person. The first deploy
+failed on an undefined name in the deploy tool (fixed in `0a44094`). Not measured on a run yet. (3) The font project's
+reference images are in its private repository (about 139 MB on `staging`), not on the public site.
+Then the engine: a person picks the engine and its model in the console's Start work box and Start a run dialog, among the
+engines the deployment allows; Claude Code on the subscription stays the default. OpenCode got a second provider, a model
+of OpenRouter's catalog on an OpenRouter key. The deploy reads each listed model's prices, limits and image support from
+OpenRouter's public list and the session declares them to OpenCode, because OpenCode 2.2.5 does not know the newest models
+(it answers "Model unavailable") and its catalog prices lag (one alias was 40% low), and the runner's cost limit counts in
+these prices. OpenCode titles each session with a small model of another vendor unless told otherwise, so the session sets
+it to the run's model. Checked in the real session image against a local stand-in for OpenRouter: a declared model costs
+$0.0018525 for 1,000 tokens in and 100 out at $1.425 and $4.275 per million, an undeclared one counts $0. Not checked: a
+real call through OpenRouter, the form in a browser, a run. With this provider the prompts and what the agents read go to
+OpenRouter and the routed provider; a model that reads images could be sent the font project's reference images, against
+that repository's own rule, unless the owner allows it.
