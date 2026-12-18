@@ -380,10 +380,37 @@ suốt run.
   `.aipf/environment.yaml` đặt `CLOUDFLARE_CF_FETCH_ENABLED: "false"` để hết dòng `ENOTFOUND` trong log staging.
   `main` của `open-font` không đổi.
 - **Deploy.** Ngày 2026-12-18 (07:10 đến 07:37 UTC) lên `aipf-otlx`, `aipf-console` và `aipf-of` cùng các Worker `-uat`, lúc không có session nào chạy. `aipf-of` phải thử ba lần: image (1,16 GB) build xong nhưng hai lần đầu registry không trả lời kịp khi chốt một layer lớn. Mỗi lần deploy clone mới `main`, thư mục `.git` khác đi nên layer cài đặt bị build và upload lại từ đầu.
-- **Chưa kiểm trên run thật:** một session cho mỗi vai trò (mới có unit test; session Remote Control của
-  developer chưa lưu cuộc trò chuyện), lệnh chụp màn hình của tester trong sandbox trên cloud, push notification
-  trên trình duyệt thật, dừng CI khi reviewer yêu cầu sửa, CI dùng lại môi trường của run. Chưa có knowledge base
-  cho `aipf-of`.
+- **Kiểm trên run thật:** xem "Run thứ bảy" bên dưới. Còn chưa kiểm: session Remote Control của developer chưa
+  lưu cuộc trò chuyện, push notification trên trình duyệt thật, câu hỏi kèm lựa chọn, mở lại work item. Chưa có
+  knowledge base cho `aipf-of`.
+
+### Run thứ bảy: OF-14 trên `aipf-of` (2026-12-18, 07:55 đến 08:53 UTC, Done, chủ dự án duyệt UAT)
+
+- Việc giao từ console: làm mịn họ font của OF-8. PM tự viết 5 acceptance criteria, dẫn project memory, không hỏi
+  gì. PR 8 merge vào `staging`, staging chạy commit `709c280`, chủ dự án duyệt UAT.
+- Thời gian 58 phút: 49 phút làm việc, 9 phút chờ chủ dự án (hai lần review PR 161 và 199 giây, UAT 185 giây).
+  Môi trường chuẩn bị một lần 194 giây. CI 440 và 396 giây (prepare 212 và 192, unit test 203 và 178), image 50
+  giây rồi 4 giây (dùng lại), deploy staging 425 giây (rollout 423).
+- 8 session, 1,97 USD theo giá niêm yết (run thứ sáu: 2,16): PM 0,22; một cuộc trò chuyện của developer 1,16
+  (0,77 + 0,19 + 0,21); một cuộc trò chuyện của reviewer 0,35 (0,15 + 0,08 + 0,12); tester 0,24. Console hiện
+  8,19 USD vì cộng nhiều lần chi phí cộng dồn của cùng một cuộc trò chuyện.
+- **Đã chạy đúng trên run thật:** project memory có trong mọi session; mỗi vai trò một cuộc trò chuyện (session
+  sau nối tiếp session trước, đọc khoảng 112k đến 128k token từ cache, 0,08 đến 0,21 USD, 1 đến 2 phút); reviewer
+  yêu cầu sửa thì CI dừng sau 58 giây và developer làm lại sau 4 giây, không hỏi người; tester mở staging, để lại
+  3 ảnh chụp (một ảnh ở khổ điện thoại) và UAT guide; mỗi môi trường một ticket (OF-15 Dev, OF-16 Staging).
+- **Điểm chưa tốt, chưa sửa:**
+  - PR đến tay chủ dự án hai lần, PM agent không được duyệt lần nào: PR sửa `AGENTS.md` (file được bảo vệ), mà
+    quy tắc của chính dự án bắt mọi việc về font phải cập nhật file đó.
+  - Lần review đầu không thấy ảnh nào của developer: console lấy session mới nhất của mỗi vai trò, session thứ
+    hai của developer (sửa một dòng tài liệu) không để lại file. Chủ dự án yêu cầu sửa, thêm một vòng khoảng 12
+    phút.
+  - Vòng thứ ba chạy lại toàn bộ CI (396 giây) trên commit đã qua CI.
+  - Session đầu của developer xong việc ở giây 518 nhưng tới giây 1.002 mới đóng, do các monitor cũ đánh thức.
+  - CI cài đặt lại từ đầu vì `.aipf/` trên `staging` khác `main` trong image; chỉ mất khoảng 15 giây, phần nặng
+    là `./font site` và `./font all` của repo (mỗi lệnh khoảng 200 giây).
+  - `./font compare` (một acceptance criterion) không đo được vì sandbox không có ảnh `ref/`.
+- **Chưa gặp trong run này:** câu hỏi kèm lựa chọn, push notification (chưa trình duyệt nào đăng ký), mở lại
+  work item.
 
 ## 4. Vận hành
 
@@ -509,12 +536,16 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     `./font audit`, và các lệnh ở máy chưa commit của `open-font`.
 17. **Transition trong workflow Jira của OF: đã xong (2026-12-18).** Chủ dự án đồng ý, transition "Reopen" được
     mở rộng qua API để đi từ "Approved", "Done" và "Cancelled" về "Open"; run mới đưa work item Open → In
-    Progress. Chưa thấy trên run thật.
+    Progress. Chưa gặp trên run thật (run OF-14 là work item mới).
 18. **Đọc `.aipf/memory/project.md` trên nhánh `staging` của `open-font`:** danh sách việc đã cho phép sẵn và
     việc vẫn của chủ repo được viết từ các chỉ dẫn của chủ dự án; sửa nếu chưa đúng ý.
-19. **Giao một việc mới trên `open-font`** để đo đợt cải tiến ngày 2026-12-18 (mục 3), và bật nút chuông của
+19. **Đo đợt cải tiến ngày 2026-12-18: đã xong ở run OF-14** (mục 3, "Run thứ bảy"). Còn lại: bật nút chuông của
     console nếu muốn nhận push notification.
 20. **Nguồn tài liệu cho knowledge base của `aipf-of`** (chưa có), và có muốn đúng một session cho cả run hay
     không (hiện mỗi vai trò một session).
-21. **Release production** những gì đang ở `staging` của `open-font` (hai họ font của run OF-5 và OF-8, project
-    memory, phần sửa `AGENTS.md`): chủ dự án tự bấm.
+21. **Release production** những gì đang ở `staging` của `open-font` (hai họ font của run OF-5 và OF-8, phần làm mịn
+    của OF-14, project memory, phần sửa `AGENTS.md`): chủ dự án tự bấm.
+22. **Sau run OF-14 (2026-12-18), chưa sửa gì, chờ chủ dự án:** (a) sửa bảng review để hiện file của session gần
+    nhất có file; (b) sửa cách tính chi phí của session nối tiếp; (c) đóng session khi đã có kết quả và chỉ còn
+    monitor cũ; (d) bỏ qua CI khi commit đã qua CI trong cùng run; (e) cho PM agent duyệt PR chỉ sửa mục "Hiện
+    trạng" của `AGENTS.md`, hoặc chuyển các số đo đó ra file khác; (f) ảnh `ref/` cho `./font compare` trên cloud.
