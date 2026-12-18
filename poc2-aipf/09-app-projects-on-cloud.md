@@ -322,6 +322,19 @@ Giới hạn còn lại:
 - Dấu vết đã xoá: run dừng, PR 6 được revert trên `staging`, data trong store xoá, work item trả về yêu cầu gốc,
   comment xoá, item Staging huỷ. Workflow của Jira không cho từ Approved về Open, nên work item nằm ở Approved.
 
+### Run thứ sáu: OF-8 lần ba trên `aipf-of` (2026-12-18, 02:21 đến 04:25 UTC, Done, chủ dự án duyệt UAT)
+
+- Run đầu tiên đưa kết quả lên staging rồi kết thúc: PR 7 merge vào `staging`, trang họ font mới trả 200 và có
+  trong mục lục, chủ dự án nhập ghi chú vào ô feedback mới rồi duyệt.
+- Thời gian 2 giờ 04 phút: 41 phút làm việc, 83 phút chờ chủ dự án trả lời một câu hỏi, 3 phút UAT. Môi trường
+  chuẩn bị một lần 184 giây. CI 361 và 396 giây, image 54 và 52 giây, deploy staging 428 giây.
+- 8 session, 2,16 USD theo giá niêm yết: PM 0,21; developer 0,62 + 0,12 + 0,10; reviewer 0,24 + 0,17; PM duyệt
+  0,19; tester 0,41.
+- Điểm chưa tốt, chưa sửa: reviewer và developer hỏi người trước khi đưa kết quả lên staging (quy tắc "staging
+  không phải phát hành" mới có ở prompt PM); câu trả lời của người mơ hồ nhưng được hiểu là đồng ý; CI và image
+  build chạy hết dù reviewer đã yêu cầu sửa; tester không để lại mục `## UAT guide` (lần thứ hai) và không mở
+  staging bằng trình duyệt; work item nằm ở Approved từ lần dọn trước nên agent không chuyển trạng thái được.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
