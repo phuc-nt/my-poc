@@ -13,7 +13,9 @@ Microsoft .NET, OpenAI), ba nghiên cứu đo hiệu quả (METR, DORA, Faros), 
 của các hãng; tài liệu này bổ sung phần còn thiếu. Nguồn và mức tin cậy của từng nguồn ở mục 8.
 
 Bổ sung cùng ngày: mục 3.2, từ bốn ưu điểm chủ dự án nêu thêm (kết nối hệ thống của tổ chức, code không xuống
-máy người, quản lý chi phí tập trung, DevOps cho cả tổ chức) và các ưu điểm cùng loại.
+máy người, quản lý chi phí tập trung, DevOps cho cả tổ chức) và các ưu điểm cùng loại. Mục 7.1 chọn ra các thế
+mạnh nên bổ sung cho AIPF, sau khi đối chiếu lại với code. Lần đối chiếu đó sửa một chỗ sai của bản đầu: AIPF đã
+đo kết quả của run (mục Insights của console), không phải "chưa đo".
 
 ## 0. Kết luận
 
@@ -125,14 +127,14 @@ platform thì mọi team, mọi repo đều có.
 |---|---|---|
 | (*) **Code không xuống máy người**: không lộ khi mất máy, khi máy dính mã độc, khi người nghỉ việc; contractor và người không phải engineer làm việc được mà không cần bản sao code | Vụ Nx "s1ngularity" (tháng 8 năm 2025): gói npm độc chạy trên máy lập trình viên, gọi chính các AI CLI đã cài (Claude, Gemini, Q) ở chế độ bỏ hỏi quyền để lục tìm secret. Hơn một nghìn GitHub token còn hiệu lực bị lộ; hơn 5.500 repo riêng tư bị chuyển thành công khai | PO giao việc và nghiệm thu qua console, không cần checkout. Code chỉ ở GitHub và trong container của run |
 | **Credential không nằm trên máy cá nhân; agent có danh tính riêng**, quyền hẹp, thu hồi một chỗ | Stripe: agent không vào production, không dùng dữ liệu người dùng thật | Token theo phạm vi; AIPF không giữ quyền production |
-| **Một chỗ đặt chính sách dữ liệu**: dữ liệu nào tới model của hãng nào, lưu ở đâu, agent được ra mạng tới đâu | Stripe: không ra mạng tuỳ ý. Claude Code cloud: ba mức mạng cho mỗi môi trường | Danh sách engine được phép theo dự án; dữ liệu knowledge base ở lại Cloudflare |
+| **Một chỗ đặt chính sách dữ liệu**: dữ liệu nào tới model của hãng nào, lưu ở đâu, agent được ra mạng tới đâu | Stripe: không ra mạng tuỳ ý. Claude Code cloud: ba mức mạng cho mỗi môi trường | Danh sách engine được phép theo dự án; dữ liệu knowledge base ở lại Cloudflare. Chưa chặn mạng ra: container của session ra internet tự do |
 | **Tách nhiệm vụ**: bên viết không phải bên duyệt; production tách riêng | Checkout.com: luôn có người duyệt đứng tên. Runway: migration, secret, auth luôn do chủ sở hữu duyệt | Reviewer khác developer; PM agent duyệt PR; PO làm UAT; token không có phạm vi production |
 
 **Chi phí**
 
 | Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
 |---|---|---|
-| (*) **Quản lý chi phí tập trung**: một hoá đơn, chia theo dự án, theo việc, theo vai; đặt hạn mức; dừng việc bất thường; chọn model theo loại việc | Gartner (qua CIO, tháng 6 năm 2026): tới 2028 chi phí AI coding có thể bằng hoặc vượt lương tháng của một engineer; các hãng chưa có công cụ tối ưu chi phí hoàn chỉnh; khuyên đặt ngưỡng token, giám sát tự động, chuyển việc đơn giản sang model nhỏ | Chi phí theo run và theo vai; đổi model của một vai bằng một lệnh; PM watch dừng run bất thường. Chưa có hạn mức chung cho nhiều dự án |
+| (*) **Quản lý chi phí tập trung**: một hoá đơn, chia theo dự án, theo việc, theo vai; đặt hạn mức; dừng việc bất thường; chọn model theo loại việc | Gartner (qua CIO, tháng 6 năm 2026): tới 2028 chi phí AI coding có thể bằng hoặc vượt lương tháng của một engineer; các hãng chưa có công cụ tối ưu chi phí hoàn chỉnh; khuyên đặt ngưỡng token, giám sát tự động, chuyển việc đơn giản sang model nhỏ | Chi phí theo run và theo vai; đổi model của một vai bằng một lệnh; PM watch dừng run vượt hạn mức chi phí hoặc thời gian của một run. Chưa có hạn mức theo dự án theo tháng, chưa có số gộp nhiều dự án |
 | **Dùng chung tài nguyên**: môi trường, image, cache build; không cần máy mạnh cho từng người; compute chỉ bật khi có việc | Stripe: nhóm devbox làm nóng sẵn. Ramp: snapshot dùng chung | Ba image chia theo nội dung, chỉ build phần đổi; container chỉ chạy khi có run |
 
 **Vận hành cả tổ chức**
@@ -156,11 +158,11 @@ platform thì mọi team, mọi repo đều có.
 
 | Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
 |---|---|---|
-| **Bức tranh chung cho người quản lý**: việc nào đang ở đâu, chờ ai, tốn bao nhiêu, trên mọi dự án | Spotify: theo dõi tiến độ thay đổi trên cả fleet | Console chung cho nhiều dự án, mục việc chờ người |
+| **Bức tranh chung cho người quản lý**: việc nào đang ở đâu, chờ ai, tốn bao nhiêu, trên mọi dự án | Spotify: theo dõi tiến độ thay đổi trên cả fleet | Console chung cho nhiều dự án, mục việc chờ người. Insights và chi phí vẫn xem theo từng dự án |
 | **Đổi model, đổi harness một chỗ**; thử cái mới trên cùng một việc | Spotify: agent và model thay được trong CLI nội bộ | Có. Đã chạy Claude Code và OpenCode trên cùng ba việc (2026-11-02) |
 | **Bài học thành quy tắc cho mọi lần sau** | OpenAI: cách sửa "gần như không bao giờ là bảo agent cố hơn", mà là thêm công cụ, quy tắc, phép kiểm vào repo | Quy tắc dự án trong repo; platform đã sửa theo từng run |
 | **Bằng chứng cho audit tự sinh ra**: ai yêu cầu, ai duyệt, đổi gì, bằng quyền nào | Checkout.com: mọi PR qua test, quét bảo mật, người duyệt đứng tên | Audit trong store, dấu vết trên Jira và PR |
-| **Đánh giá agent bằng dữ liệu**: trace từng phiên, tỉ lệ merge, revert | Spotify: trace và LLM chấm diff. Runway: tỉ lệ revert theo loại duyệt | Chưa đo kết quả |
+| **Đánh giá agent bằng dữ liệu**: trace từng phiên, tỉ lệ merge, revert | Spotify: trace và LLM chấm diff. Runway: tỉ lệ revert theo loại duyệt | Insights theo dự án: tỉ lệ thành công, xong ngay lần đầu, CI xanh lần đầu, làm lại và lý do, lead time, chi phí theo vai, model, engine. Chưa có judge chấm chất lượng |
 
 Giới hạn của các ưu điểm này:
 
@@ -191,9 +193,9 @@ Rút từ những platform tự xây ở trên. Cột cuối là hiện trạng 
 | **Tool gateway** | Một MCP server chung; mỗi agent chỉ nhận một phần nhỏ tool | Có: gateway và connector cho tracker, SCM, chat, docs |
 | **Vòng tự kiểm** | Lint tại chỗ trong vài giây, rồi CI; agent chạy app, chụp ảnh, đọc telemetry, dùng môi trường preview | CI và staging thật. Vai nghiệm thu và tester chưa có đủ công cụ của dự án để tự chạy lại phép kiểm (thấy ở OF-24) |
 | **Review và merge** | Agent review trong context mới; duyệt theo mức rủi ro; người duyệt phần rủi ro cao | Reviewer agent, PM agent duyệt theo tiêu chí chấp nhận, PO làm UAT. Chưa phân mức rủi ro |
-| **Governance** | Danh tính và quyền hẹp; không production; chặn mạng ra; audit | Có: token theo phạm vi, không giữ quyền production, audit, tool đi qua gateway |
+| **Governance** | Danh tính và quyền hẹp; không production; chặn mạng ra; audit | Có: token theo phạm vi, không giữ quyền production, audit, tool đi qua gateway, Git đi qua proxy giữ token. Chưa chặn mạng ra |
 | **Điều phối cả loạt repo** | Chọn repo đích, lên lịch, theo dõi tiến độ tập trung | Chưa có. Mỗi deployment một repo |
-| **Đo lường** | Tỉ lệ PR do agent, tỉ lệ merge, revert, thời gian chờ review, trace từng phiên | Thời gian và chi phí theo run, theo vai. Chưa đo kết quả (tỉ lệ merge, revert, việc phải làm lại) |
+| **Đo lường** | Tỉ lệ PR do agent, tỉ lệ merge, revert, thời gian chờ review, trace từng phiên | Insights theo dự án: tỉ lệ thành công, xong ngay lần đầu, làm lại và lý do, lead time, thời gian và chi phí theo vai, model, engine. Chưa gộp nhiều dự án |
 
 Hai nhận xét khi đặt AIPF cạnh các platform này:
 
@@ -283,9 +285,30 @@ Bảng này là nhận định của người viết từ các nguồn ở mục
 
 **Với chính AIPF**, những khoảng cách lớn nhất so với mẫu, theo thứ tự ảnh hưởng tới câu hỏi "có ai muốn dùng
 không": thời gian dựng môi trường (3 phút so với 5 đến 10 giây); vai nghiệm thu và tester chưa tự chạy được phép
-kiểm trong môi trường của dự án; chưa đo kết quả (tỉ lệ merge, revert, làm lại); chưa có việc tự khởi động theo
-lịch và chưa làm được việc trên nhiều repo. Việc phát triển tính năng đang tạm dừng theo quyết định của chủ dự án
-ngày 2026-12-19; danh sách này chỉ để ghi nhận.
+kiểm trong môi trường của dự án; container của session ra internet tự do; chưa có việc tự khởi động theo lịch và
+chưa làm được việc trên nhiều repo. Việc phát triển tính năng đang tạm dừng theo quyết định của chủ dự án ngày
+2026-12-19; danh sách này chỉ để ghi nhận.
+
+### 7.1 Các thế mạnh chọn để bổ sung
+
+Chọn từ mục 3 theo ba tiêu chí: căn cứ bên ngoài rõ, AIPF chưa có, và phần nền đã có sẵn nên phần phải làm nhỏ.
+Cột "Cỡ" là ước lượng của người viết (S: vài ngày, M: một đến hai tuần, L: hơn thế), chưa có thiết kế chi tiết.
+
+| Thứ tự | Thế mạnh | Vì sao đáng | Đã có sẵn | Phải làm | Cỡ |
+|---|---|---|---|---|---|
+| 1 | **Chặn mạng ra của session** | Thiếu nó thì "code không xuống máy người" chưa phải là lợi thế bảo mật: một chỉ dẫn giấu trong trang web, dependency hay work item có thể khiến agent gửi code và token đăng nhập ra ngoài. Stripe không cho ra mạng tuỳ ý | Các host nội bộ (control, Git, tool, staging) đã đi qua Worker; staging không có internet; thư viện container có sẵn danh sách host được phép | Danh sách host theo dự án (API của model, kho package, host dự án khai báo); ghi lại cuộc gọi bị chặn; mở rộng cho một run khi người có quyền cho phép | S đến M |
+| 2 | **Hạn mức chi phí theo dự án, số gộp nhiều dự án** | Chi phí là lý do tổ chức cần một chỗ quản lý. Gartner: các hãng chưa có công cụ này | Chi phí theo session, hạn mức theo run (PM watch), Insights theo dự án | Hạn mức theo dự án theo tháng: tới ngưỡng thì báo, tới trần thì không nhận run mới; console chung hiện tổng của mọi dự án | S đến M |
+| 3 | **Việc tự khởi động theo lịch** | Trả lời đúng điểm yếu "chưa chủ động", và mở ra việc nền không ai nhận (nâng dependency, flaky test, dọn nợ). Checkout.com, Stripe | Cron mỗi phút, khởi động bằng nhãn trên ticket, console và CLI | Lịch theo dự án (khi nào, mẫu việc); mỗi lần chạy tạo work item và run; giới hạn số run đang mở của một lịch; quản lý trên console | M |
+| 4 | **Một việc trải ra nhiều repo** | Đây là thế mạnh tổ chức rõ nhất: vá lỗ hổng, nâng framework cho mọi repo. Spotify: 9 giờ so với 8 ngày | Console chung biết mọi dự án; CLI giao việc được cho từng dự án | Một ý định sinh một work item ở mỗi dự án được chọn; chạy theo đợt (một repo trước, rồi phần còn lại); bảng tiến độ; dừng tất cả. Nên làm sau 1 và 2 | M đến L |
+
+Chưa chọn lúc này:
+
+- **Giao việc từ Slack**: là cửa chính ở Stripe và Ramp, nhưng chỉ có giá trị khi có nhiều người giao việc.
+- **Cảnh báo khởi động agent**: cần hệ thống giám sát của tổ chức; làm được rẻ sau khi có mục 3.
+- **Duyệt theo mức rủi ro** (migration, secret, auth luôn tới người): cần người đọc code đứng tên duyệt.
+- **Judge chấm chất lượng, trace**: Insights hiện đủ cho số run hiện nay.
+- **Môi trường sẵn trong vài giây**: đáng giá nhất cho tốc độ, nhưng là việc lớn và phụ thuộc giới hạn của
+  Cloudflare Containers; đã có backlog riêng.
 
 ## 8. Nguồn
 
