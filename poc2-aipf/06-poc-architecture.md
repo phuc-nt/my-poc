@@ -1633,3 +1633,13 @@ finding the run is stopped with its branch and pull request kept, a report goes 
 the first rule would have stopped the run after developer 2, at $4.52 of the $8.61. Not measured: none of this on a real
 run. In the product's backlog: a PM agent that reads the run at each tick, a true pause, keeping the work of a session
 stopped from outside, and a watch-stopped run under "Needs you".
+
+**OF-17 again, the first run given through the CLI (2026-12-19, 05:22 to 06:06 UTC, done).** Started with `aipf start`
+and a personal agent's access token; Claude Code on the subscription, every role on `claude-sonnet-5-5`; the run went on
+from the branch and the pull request of the stopped run. Measured: the UAT after 42 min 27 s in one attempt, $0.96 by the
+CLI's estimate, 984 s of agent work (PM 29 s, developer 767 s, reviewer 33 s, PM acceptance 32 s, tester 123 s); CI 393 s
+and 385 s; image 68 s and 52 s, the release with `exclude` under the limit; staging rollout 401 s. The owner approved the
+UAT with a note on the quality. Findings, not fixed: a run that goes on from an open pull request cannot update it; the
+work item keeps the status the stopped run left; a UAT approved with a note starts nothing; CI runs twice and does not
+reuse the run's environment; the agents passed glyphs of uneven weight that the acceptance criteria did not cover. Not
+checked: staging by another party than the tester agent, and the pull request's description.

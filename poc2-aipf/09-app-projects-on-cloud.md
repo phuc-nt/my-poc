@@ -543,6 +543,36 @@ dự án quyết. Đã deploy lên cả ba Worker trong 2 phút 57 giây (chỉ 
 - **Chưa làm:** phần đang làm của session bị dừng từ bên ngoài (lệnh stop, PM watch) chưa được giữ (W3); run do PM
   watch dừng chưa hiện ở mục "Needs you" của console (W4); `stop` và phần kiểm setting của CLI chưa có unit test.
 
+### Run thứ chín: OF-17 làm tiếp, giao qua CLI (2026-12-19, 05:22 đến 06:06 UTC, xong)
+
+- **Cách giao:** lệnh `aipf start` với access token của agent cá nhân (run ghi `startedBy` là "token claude-agent").
+  Claude Code trên subscription, mọi role dùng `claude-sonnet-5-5`. Run đi tiếp từ nhánh `agent/OF-17` (`6f7ddd4`)
+  và PR 9.
+- **Kết quả:** tới UAT sau 42 phút 27 giây, một lượt, không lỗi, PM watch không dừng. Chủ dự án duyệt UAT sau 1 phút
+  53 giây, kèm ghi chú là các góc chữ còn nham nhở. CLI ước tính 0,96 USD (subscription là phí cố định), 984 giây
+  agent làm việc.
+
+| Session | Agent làm (giây) | Turn | Ước tính (USD) | Kết quả |
+|---|---|---|---|---|
+| PM | 29 | 4 | 0,17 | `ready` |
+| Developer | 767 | 10 | 0,14 | `pr`, không có commit mới |
+| Reviewer | 33 | 9 | 0,19 | `approve` |
+| PM nghiệm thu | 32 | 5 | 0,14 | `approve` |
+| Tester | 123 | 22 | 0,32 | `pass` |
+
+- **Thời gian các bước:** dựng môi trường của run 197 giây; CI 393 giây, rồi 385 giây lần nữa sau khi cập nhật
+  nhánh; image 68 và 52 giây (`exclude` giữ bản phát hành dưới giới hạn, lần đầu thấy trên run thật); deploy
+  staging 405 giây (rollout 401 giây). Developer mất 12 trong 13 phút cho hai lần `./font all`.
+- **Phát hiện, chưa sửa:**
+  1. Run đi tiếp từ PR đang mở không cập nhật được PR: `update_pull_request` báo run chưa có PR.
+  2. Work item giữ trạng thái "Under Review" của run bị dừng trước đó; agent chuyển trạng thái không được.
+  3. UAT duyệt kèm ghi chú thì run kết thúc; ghi chú chỉ được chép lên Jira, không sinh việc tiếp theo.
+  4. CI chạy hai lần, 13 trong 42 phút; CI không dùng lại môi trường của run.
+  5. Rollout staging 401 giây.
+  6. Tiêu chí nghiệm thu đều đạt, nhưng ảnh `xem` của developer cho thấy các chữ vẽ thêm ngoài 12 chữ trên bìa
+     đậm nhạt không đều; reviewer và PM nghiệm thu không nêu.
+- **Chưa kiểm:** staging (tôi không tự mở), các góc chữ mà chủ dự án nhắc, mô tả của PR 9.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -688,9 +718,9 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     OpenRouter với 8,61 USD mà CLI tính.
 24. **`PERSON_REVIEWS=none` ở cả hai dự án:** xem lại nếu muốn người vẫn đọc PR đụng CI, `.aipf/`, chỉ dẫn của
     agent hoặc dependency (đổi một dòng trong `settings.env`, rồi deploy).
-25. **OF-17 đang dừng (2026-12-19):** PR 9 mở trên `agent/OF-17`, Jira OF-17 và ticket Dev OF-18 còn ở trạng thái
-    lúc dừng. Muốn làm tiếp thì giao lại work item từ console (run mới đi tiếp từ nhánh và PR cũ; harness do chủ dự
-    án chọn). Developer agent của OF-17 có đề xuất OF-19, và PM agent có một đề xuất cho project memory: chờ chủ dự
-    án đọc.
+25. **OF-17 đã lên staging và qua UAT (2026-12-19, mục 3, "Run thứ chín"):** Jira OF-17 ở "Approved", ticket Dev
+    OF-18 và Staging OF-20 đã Done. Chờ chủ dự án: ghi chú UAT về các góc chữ (cần một work item mới nếu muốn làm
+    tiếp), tên chính thức của họ chữ, và release production. Developer agent của run trước có đề xuất OF-19, và PM
+    agent có một đề xuất cho project memory: chờ chủ dự án đọc.
 26. **Ngưỡng của PM watch:** 15 USD và 180 phút cho mỗi run là mặc định của platform; đổi bằng `RUN_WATCH_COST_USD`
     và `RUN_WATCH_MINUTES` trong `settings.env` của từng dự án, rồi deploy.
