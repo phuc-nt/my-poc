@@ -1657,3 +1657,12 @@ rollout is not a platform defect: 380 s of it is the project's own release comma
 container. The root of the time lost: each full build of the catalogue runs on one thread, about nine of them in the
 run, about 2025 s, three quarters of its wall time. Open: the same build took about 370 s in the developer's session and
 173 s in the builder, both `standard-3`.
+
+**OF-21, incremental builds in the project's own tool (2026-12-19), the first run after those fixes.** Given through the
+CLI; Claude Code, Sonnet 5.5 for every role. At the UAT after 44 min 24 s, no failure, 2.26 USD by the CLI's estimate:
+PM 71 s, designer 221 s, developer 1482 s, CI once 222 s (prepare 186 s, `test_unit` 4 s where it was 173 s), reviewer
+66 s, image 66 s, PM acceptance 51 s, staging 407 s (rollout 404 s), tester 116 s. The developer measured 249 s for a
+full build, 4.5 s with nothing changed, 39 s with one family changed. The staging rollout is unchanged: a new staging
+container has nothing to reuse. CI's prepare was still a full build, the run's environment being older than the change;
+seconds are expected from the next run, not measured. The reviewer, the PM's acceptance review and the tester each named
+what they did not check and what they saw beyond the criteria.

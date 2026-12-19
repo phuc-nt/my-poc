@@ -591,6 +591,32 @@ run này có khoảng chín lần dựng đầy đủ, khoảng 2025 giây, tứ
 mất khoảng 370 giây trong session của developer và 173 giây trong Builder, cùng cỡ `standard-3`; chưa rõ nguyên
 nhân.
 
+**Run thứ mười: OF-21, build tăng dần cho công cụ của open-font (2026-12-19).** Giao qua CLI theo lựa chọn của chủ
+dự án; Claude Code, Sonnet 5.5 cho mọi vai trò; run đầu tiên sau các bản sửa ở trên. Tới UAT sau 44 phút 24 giây,
+không lỗi, không chạy lại, 2,26 USD theo ước tính của CLI.
+
+| Bước | Giây |
+|---|---|
+| PM | 71 |
+| Designer (khoảng 2 phút chờ môi trường của run, 192 giây) | 221 |
+| Developer | 1482 |
+| CI, một lần (prepare 186, `test_unit` 4; trước là 173) | 222 |
+| Reviewer | 66 |
+| Image | 66 |
+| PM nghiệm thu | 51 |
+| Deploy staging (rollout 404) | 407 |
+| Tester | 116 |
+
+- **Số đo của developer:** dựng đầy đủ 249 giây; chạy lại không đổi gì 4,5 giây; sửa một họ 39 giây; sửa một file
+  dùng chung 204 giây. 11764 file đầu ra giống từng byte, trừ dấu thời gian trong font.
+- **Chưa đo:** prepare của CI ở run này vẫn dựng đầy đủ, vì môi trường của run được chuẩn bị từ nhánh gốc trước
+  thay đổi. Từ run sau, prepare được kỳ vọng còn vài giây.
+- **Rollout staging không đổi (404 giây):** container Staging mới khởi động chưa có gì để dùng lại.
+- **Các bản sửa thấy được trên run:** reviewer, PM nghiệm thu và tester đều nêu phần chưa kiểm và phần thấy ngoài
+  tiêu chí; PM thêm tiêu chí về site hoàn chỉnh. Chưa gặp: việc đề xuất từ ghi chú UAT, run đi tiếp, `already: true`.
+- **Ghi nhận:** `./font all` nay luôn dựng kèm UFO; phép thử của cache chưa nằm trong CI; danh sách module dùng
+  chung của bộ dựng là danh sách cố định, thêm module mới thì phải thêm tay. UAT chờ chủ dự án.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
