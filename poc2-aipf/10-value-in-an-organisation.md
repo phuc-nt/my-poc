@@ -133,7 +133,7 @@ platform thì mọi team, mọi repo đều có.
 | Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
 |---|---|---|
 | (*) **Quản lý chi phí tập trung**: một hoá đơn, chia theo dự án, theo việc, theo vai; đặt hạn mức; dừng việc bất thường; chọn model theo loại việc | Gartner (qua CIO, tháng 6 năm 2026): tới 2028 chi phí AI coding có thể bằng hoặc vượt lương tháng của một engineer; các hãng chưa có công cụ tối ưu chi phí hoàn chỉnh; khuyên đặt ngưỡng token, giám sát tự động, chuyển việc đơn giản sang model nhỏ | Chi phí theo run và theo vai; đổi model của một vai bằng một lệnh; PM watch dừng run bất thường. Chưa có hạn mức chung cho nhiều dự án |
-| **Dùng chung tài nguyên**: môi trường, image, cache build; không cần máy mạnh cho từng người; compute chỉ bật khi có việc | Stripe: nhóm devbox làm nóng sẵn. Ramp: snapshot dùng chung | Image tách ba lớp, chỉ build phần đổi; container chỉ chạy khi có run |
+| **Dùng chung tài nguyên**: môi trường, image, cache build; không cần máy mạnh cho từng người; compute chỉ bật khi có việc | Stripe: nhóm devbox làm nóng sẵn. Ramp: snapshot dùng chung | Ba image chia theo nội dung, chỉ build phần đổi; container chỉ chạy khi có run |
 
 **Vận hành cả tổ chức**
 
@@ -148,8 +148,8 @@ platform thì mọi team, mọi repo đều có.
 
 | Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
 |---|---|---|
-| **Người vào, người ra**: không cài máy; người mới và contractor giao việc được ngay; thu quyền một chỗ | Ramp: môi trường cấu hình tập trung, không ai phải cài | Tài khoản console và access token theo phạm vi |
-| **Việc không đứt khi người vắng**: context nằm ở ticket và phiên đã lưu, người khác tiếp được | Ramp: mọi phiên đều công khai trong công ty và nhiều người cùng vào được | Quyết định trên Jira, phiên lưu trong store, giao làm tiếp một việc cũ được |
+| **Người vào, người ra**: không cài máy; người mới và contractor giao việc được ngay; thu quyền một chỗ | Ramp: PM và designer gửi yêu cầu mà không phải cài gì trên máy | Tài khoản console và access token theo phạm vi |
+| **Việc không đứt khi người vắng**: context nằm ở ticket và phiên đã lưu, người khác tiếp được | Ramp: mọi phiên đều công khai trong công ty, nhiều người cùng vào một phiên được | Quyết định trên Jira, phiên lưu trong store, giao làm tiếp một việc cũ được |
 | **Chạy ngoài giờ, qua múi giờ**: giao cuối ngày, sáng có PR | Lập luận chung, không có số đo riêng | Có |
 
 **Quản trị và cải tiến**
