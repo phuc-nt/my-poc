@@ -13,6 +13,11 @@ Cập nhật cuối ngày 2026-12-17: run thứ ba (OF-5) đã đi hết tới U
 chung** (`aipf-console`), flow bỏ operator agent, designer chỉ chạy khi PM agent yêu cầu, và môi trường được chuẩn bị
 một lần cho mỗi run (mục 3, hai phần cuối). Các thay đổi này đã deploy, **chưa có run thật nào kiểm lại**.
 
+Cập nhật ngày 2026-12-19: run đầu tiên trên OpenCode qua OpenRouter (OF-17) chạy 2 giờ 24 phút, tốn 8,61 USD, không
+lên được staging và chủ dự án cho dừng. Sau đó platform có **PM watch**: cứ 5 phút kiểm các run đang chạy, thấy bất
+thường thì dừng run, báo cáo trên Jira và chờ chủ dự án quyết (mục 3, hai phần cuối). Đã deploy, **chưa có run thật nào
+kiểm lại**.
+
 ## 1. Mục tiêu
 
 Hai repo `on-thi-lai-xe` và `open-font` làm được mọi việc trên cloud, không cần máy cá nhân: giao việc, code,
@@ -494,6 +499,50 @@ Chủ dự án quyết ba điểm còn chờ sau run OF-14, rồi yêu cầu th�
   dữ liệu. Ghi trong backlog của sản phẩm (`docs/control-plane-backlog.md`), chưa lên lịch. Cái giá: secret của mọi
   dự án nằm trong một Worker, một lần deploy hỏng dừng mọi dự án, địa chỉ webhook đổi, sửa lớn.
 
+### Run thứ tám: OF-17 trên `aipf-of` (2026-12-19, 00:16 đến 02:41 UTC, chủ dự án cho dừng)
+
+- Chủ dự án giao từ console, chọn OpenCode, mọi vai trò dùng `openrouter/qwen/qwen4-max`. Đây cũng là run đầu tiên
+  trên image tách ba và với PM agent duyệt mọi PR. Run dừng sau 2 giờ 24 phút theo yêu cầu của chủ dự án; nhánh
+  `agent/OF-17` và PR 9 được giữ, chưa lên staging.
+- 7 session, 8,61 USD, 8520 giây làm việc (theo CLI, tính bằng giá niêm yết của OpenRouter; chưa đối chiếu hoá đơn
+  OpenRouter): PM 270 giây, 0,36; developer 1: 2185 giây, 2,08, bị dừng ở giới hạn 80 lượt; developer 2: 2420 giây,
+  2,08, bị dừng ở giới hạn 40 phút; developer 3: 1662 giây, 1,41, mở PR 9; reviewer 3: 686 giây, 1,12, yêu cầu sửa
+  (hai lỗi thật); developer 4: 1172 giây, 1,36; reviewer 4: 125 giây, 0,21, kết thúc do lệnh dừng.
+- **Lỗi 1 của platform:** session developer bị dừng ở giới hạn thì chưa commit gì, session sau làm lại từ đầu. Hai
+  session đó tốn 4,16 USD và 77 phút.
+- **Lỗi 2 của platform:** không commit nào của repo lên được staging. Bản phát hành là cả checkout cùng phần setup;
+  checkout tăng từ 70 MB lên 205 MB khi ảnh `ref/` vào Git, và một bản phát hành tối đa 300 MB. Bước upload lỗi HTTP
+  413, nhưng lỗi không được báo vì reviewer yêu cầu sửa làm dừng cả bước Checks.
+- **Đã chạy đúng:** container khởi động từ image `<app>-box` mới; môi trường chuẩn bị một lần, mỗi session khôi phục
+  trong 6 đến 9 giây; CI trên nhánh của run.
+- **Còn thấy:** session OpenCode kết thúc với exit 130 và lỗi `ECONNRESET` khi bị dừng; developer 3 cũng kết thúc
+  như vậy dù runner không dừng nó (push, PR và Jira đã xong), chưa rõ nguyên nhân.
+
+### Đợt sửa sau run thứ tám và PM watch (aipf-sdlc `383886a`, `e338569`, CI xanh, deploy 2026-12-19)
+
+Chủ dự án yêu cầu sửa platform và có cơ chế để PM định kỳ theo dõi run, thấy bất thường thì dừng, báo cáo và chờ chủ
+dự án quyết. Đã deploy lên cả ba Worker trong 2 phút 57 giây (chỉ build và push lại image runner). Chưa điểm nào được
+đo trên run thật.
+
+- **PM watch.** Reconciler chạy 5 phút một lần và kiểm mọi run đang chạy theo bốn quy tắc: hai session liên tiếp
+  của một vai trò đều bị dừng ở giới hạn; cùng một lỗi lặp lại hai lần liên tiếp (reviewer yêu cầu sửa: ba lần); chi
+  phí vượt `RUN_WATCH_COST_USD` (mặc định 15 USD); thời gian vượt `RUN_WATCH_MINUTES` (mặc định 180 phút, không tính
+  lúc chờ người). Khi vi phạm: run dừng, nhánh và PR được giữ; work item nhận một báo cáo (lý do, từng session, chi
+  phí, thời gian) và nhãn `aipf-needs-person`; kênh chat nhận một dòng. Chủ dự án chọn: giao lại work item để làm
+  tiếp từ nhánh cũ, để nguyên, hoặc reset. Tắt bằng `RUN_WATCH=off` trong `settings.env`. Với OF-17, quy tắc đầu sẽ
+  dừng run sau developer 2, ở mức 4,52 USD thay vì 8,61.
+- **PM watch là quy tắc, không phải một session LLM.** PM agent đọc run ở mỗi lượt kiểm, và pause thật (dừng rồi
+  chạy tiếp đúng chỗ) nằm trong backlog của sản phẩm (`docs/control-plane-backlog.md`, W1 và W2).
+- **Bản phát hành của staging bỏ được thư mục:** `environments.staging.exclude` trong `.aipf/environment.yaml` của
+  repo. `open-font` bỏ `ref` và `quang-cao` (trang không đọc hai thư mục này); đã có trên `staging` (`45a41e5`) và
+  trên `agent/OF-17` (`6f7ddd4`).
+- **Lỗi build image thuộc về platform thì chuyển cho người,** không tốn thêm lượt developer.
+- **Session developer bị dừng ở giới hạn** thì commit và push phần đang làm lên nhánh của run; lượt sau làm tiếp.
+- **Check lỗi được ghi ngay,** reviewer yêu cầu sửa không còn che mất.
+- **Lệnh mới:** `aipf.sh stop KEY [lý do]` dừng một run và giữ nhánh, PR.
+- **Chưa làm:** phần đang làm của session bị dừng từ bên ngoài (lệnh stop, PM watch) chưa được giữ (W3); run do PM
+  watch dừng chưa hiện ở mục "Needs you" của console (W4); `stop` và phần kiểm setting của CLI chưa có unit test.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -635,5 +684,13 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     chủ dự án; gỡ bằng `openrouter-key remove` và `engines deny opencode`). Còn lại của chủ dự án: đặt chế độ privacy
     trong tài khoản OpenRouter, rồi chọn harness ở màn hình giao việc.
     Với `open-font` cần quyết trước việc ảnh `ref/` có được tới model đọc ảnh hay không.
+    **Đã chạy: run OF-17 (2026-12-19)**, chủ dự án tự giao (mục 3, "Run thứ tám"). Còn lại: đối chiếu hoá đơn
+    OpenRouter với 8,61 USD mà CLI tính.
 24. **`PERSON_REVIEWS=none` ở cả hai dự án:** xem lại nếu muốn người vẫn đọc PR đụng CI, `.aipf/`, chỉ dẫn của
     agent hoặc dependency (đổi một dòng trong `settings.env`, rồi deploy).
+25. **OF-17 đang dừng (2026-12-19):** PR 9 mở trên `agent/OF-17`, Jira OF-17 và ticket Dev OF-18 còn ở trạng thái
+    lúc dừng. Muốn làm tiếp thì giao lại work item từ console (run mới đi tiếp từ nhánh và PR cũ; harness do chủ dự
+    án chọn). Developer agent của OF-17 có đề xuất OF-19, và PM agent có một đề xuất cho project memory: chờ chủ dự
+    án đọc.
+26. **Ngưỡng của PM watch:** 15 USD và 180 phút cho mỗi run là mặc định của platform; đổi bằng `RUN_WATCH_COST_USD`
+    và `RUN_WATCH_MINUTES` trong `settings.env` của từng dự án, rồi deploy.

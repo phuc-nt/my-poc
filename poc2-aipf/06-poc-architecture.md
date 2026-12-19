@@ -1603,6 +1603,33 @@ tested (named by its commit), and the platform's runner on top, pushed once for 
 pushes only what changed, and `deploy --all` deploys every project of a console, then the console. Measured: 20 min 46 s
 for the first deploy of the two projects and the console on the new images (the font project's environment built in
 355 s, two failed pushes before the third passed), then 2 min 11 s for all three with nothing changed, with no build, no
-push and no container application edited. Not checked: a container started on the platform from the new image. Moving
+push and no container application edited. Containers start on the platform from the new image (seen in run OF-17, below). Moving
 every project's control plane into one Worker is kept in the product's backlog, not scheduled: it would put every
 project's secrets in one Worker.
+
+**The first run on OpenCode through OpenRouter (OF-17 on the font project, 2026-12-19, 00:16 to 02:41 UTC, stopped by the
+owner).** Every role ran on `openrouter/qwen/qwen4-max`. Measured by the CLI at OpenRouter's listed prices (the bill was
+not compared): 7 sessions, $8.61, 8520 s of agent work in 2 h 24 min; the run never reached staging. PM 270 s, $0.36;
+developer 1: 2185 s, $2.08, stopped at the turn limit of 80; developer 2: 2420 s, $2.08, stopped at the 40 min limit;
+developer 3: 1662 s, $1.41, opened the pull request; reviewer 3: 686 s, $1.12, asked for changes with two real findings;
+developer 4: 1172 s, $1.36; reviewer 4: 125 s, $0.21, ended by the stop. Two faults of the platform showed. A developer
+session stopped at a limit left nothing: it had not committed, so the next attempt started from nothing ($4.16 and 77 min
+in the two sessions). And no commit of that repository could reach staging: the release is the whole checkout with its
+setup, the checkout grew from 70 MB to 205 MB when the reference images went into Git, and a release may be 300 MB; the
+upload failed with HTTP 413, and the failure was not reported because the reviewer's "changes" stopped the Checks stage.
+
+**What the run changed, and the PM watch (2026-12-19, product `383886a` and `e338569`, CI green, deployed in 2 min 57 s
+with only the runner image built and pushed).** A repository names the folders its staging release leaves out
+(`environments.staging.exclude`; the font project leaves out its reference images and its advertising images, which the
+site does not read). An image build that fails in a phase the platform owns ends the run for a person: no developer
+session can fix it. A developer session stopped at a limit commits and pushes its unfinished work to the run's branch, and
+the next attempt goes on from it. A failed check is recorded at once, so a reviewer's verdict no longer hides it. The
+owner asked for a periodic watch "by the PM" that finds a run going wrong quickly, stops it, reports and waits for their
+decision. It is a set of rules in the 5-minute reconciler, not an LLM session: the last two sessions of one role both
+stopped at a limit; the same failure twice in a row (a review asking for changes: three times); cost over
+`RUN_WATCH_COST_USD` (default 15); time over `RUN_WATCH_MINUTES` (default 180), a wait for a person not counted. On a
+finding the run is stopped with its branch and pull request kept, a report goes on the work item with the label
+`aipf-needs-person`, and a chat line is sent; the person hands the work item over again, leaves it or resets it. On OF-17
+the first rule would have stopped the run after developer 2, at $4.52 of the $8.61. Not measured: none of this on a real
+run. In the product's backlog: a PM agent that reads the run at each tick, a true pause, keeping the work of a session
+stopped from outside, and a watch-stopped run under "Needs you".
