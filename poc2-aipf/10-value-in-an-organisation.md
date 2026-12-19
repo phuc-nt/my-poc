@@ -17,6 +17,10 @@ máy người, quản lý chi phí tập trung, DevOps cho cả tổ chức) và
 mạnh nên bổ sung cho AIPF, sau khi đối chiếu lại với code. Lần đối chiếu đó sửa một chỗ sai của bản đầu: AIPF đã
 đo kết quả của run (mục Insights của console), không phải "chưa đo".
 
+Cập nhật cuối ngày 2026-12-19: chủ dự án chọn làm ba trong bốn thế mạnh của mục 7.1 (mục 2, 3 và 4). Cả ba đã
+được xây và deploy cho hai dự án và console chung. Cột "AIPF hiện nay" ở mục 3.2 và mục 4, đoạn cuối mục 7 và mục
+7.1 đã sửa theo. Chưa có việc thật nào chạy qua ba tính năng này, nên chưa có số đo cho chúng.
+
 ## 0. Kết luận
 
 - **Nhận xét của chủ dự án đúng.** Với một việc đơn lẻ có engineer ngồi làm, agent trên máy nhanh hơn và chủ động
@@ -134,15 +138,15 @@ platform thì mọi team, mọi repo đều có.
 
 | Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
 |---|---|---|
-| (*) **Quản lý chi phí tập trung**: một hoá đơn, chia theo dự án, theo việc, theo vai; đặt hạn mức; dừng việc bất thường; chọn model theo loại việc | Gartner (qua CIO, tháng 6 năm 2026): tới 2028 chi phí AI coding có thể bằng hoặc vượt lương tháng của một engineer; các hãng chưa có công cụ tối ưu chi phí hoàn chỉnh; khuyên đặt ngưỡng token, giám sát tự động, chuyển việc đơn giản sang model nhỏ | Chi phí theo run và theo vai; đổi model của một vai bằng một lệnh; PM watch dừng run vượt hạn mức chi phí hoặc thời gian của một run. Chưa có hạn mức theo dự án theo tháng, chưa có số gộp nhiều dự án |
+| (*) **Quản lý chi phí tập trung**: một hoá đơn, chia theo dự án, theo việc, theo vai; đặt hạn mức; dừng việc bất thường; chọn model theo loại việc | Gartner (qua CIO, tháng 6 năm 2026): tới 2028 chi phí AI coding có thể bằng hoặc vượt lương tháng của một engineer; các hãng chưa có công cụ tối ưu chi phí hoàn chỉnh; khuyên đặt ngưỡng token, giám sát tự động, chuyển việc đơn giản sang model nhỏ | Chi phí theo run và theo vai; đổi model của một vai bằng một lệnh; PM watch dừng run vượt hạn mức chi phí hoặc thời gian của một run. Từ 2026-12-19: hạn mức theo tháng cho từng dự án (tới ngưỡng thì báo, tới trần thì không nhận run mới, sang tháng tự mở lại), và màn hình chính của console chung hiện chi phí tháng của các dự án. Chưa có hạn mức theo người hoặc theo team |
 | **Dùng chung tài nguyên**: môi trường, image, cache build; không cần máy mạnh cho từng người; compute chỉ bật khi có việc | Stripe: nhóm devbox làm nóng sẵn. Ramp: snapshot dùng chung | Ba image chia theo nội dung, chỉ build phần đổi; container chỉ chạy khi có run |
 
 **Vận hành cả tổ chức**
 
 | Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
 |---|---|---|
-| (*) **DevOps cho cả tổ chức**: vá lỗ hổng bảo mật, nâng dependency và framework, đổi cấu hình CI trên mọi repo cùng lúc | Spotify: bản vá Log4j tới các service được quản lý tập trung trong 9 giờ; 20% còn lại làm tay mất 8 ngày. Nâng framework mất 7 ngày thay vì 200 ngày. Với agent, migration tiết kiệm 60 đến 90% thời gian | Chưa có. Mỗi deployment một repo |
-| **Việc nền không ai nhận**: flaky test, issue cũ, nợ kỹ thuật, tài liệu, bổ sung test | .NET: một phần năm số issue giao cho agent đã mở hơn hai năm. Stripe: việc nhỏ khi trực | Giao tay được. Chưa chạy theo lịch |
+| (*) **DevOps cho cả tổ chức**: vá lỗ hổng bảo mật, nâng dependency và framework, đổi cấu hình CI trên mọi repo cùng lúc | Spotify: bản vá Log4j tới các service được quản lý tập trung trong 9 giờ; 20% còn lại làm tay mất 8 ngày. Nâng framework mất 7 ngày thay vì 200 ngày. Với agent, migration tiết kiệm 60 đến 90% thời gian | Từ 2026-12-19: campaign ở console chung. Một yêu cầu tạo một work item và một run ở mỗi dự án được chọn (tối đa 20), chạy hai đợt, theo dõi và dừng ở một chỗ. Chưa thử trên việc thật. Đợt sau do người bấm, chưa tự chạy |
+| **Việc nền không ai nhận**: flaky test, issue cũ, nợ kỹ thuật, tài liệu, bổ sung test | .NET: một phần năm số issue giao cho agent đã mở hơn hai năm. Stripe: việc nhỏ khi trực | Giao tay được. Từ 2026-12-19 đặt lịch được: tới giờ, nền tảng tạo work item và bắt đầu run. Chưa thử trên việc thật |
 | **Phản ứng khi có sự cố**: cảnh báo hoặc ticket khởi động agent điều tra, đề xuất bản sửa | Stripe: ticket flaky test khởi động agent. Ramp: agent đọc telemetry | Chưa có |
 | **Chuẩn chung đặt một chỗ**: quy tắc code, CI, tiêu chí "xong"; đổi chuẩn một lần cho mọi team | Spotify: "golden state" theo loại component, công cụ tự chấm điểm | Vai trò chung cho mọi dự án; quy tắc dự án nằm trong repo; chuẩn AI-ready repo (tài liệu 03) |
 
@@ -185,7 +189,7 @@ Rút từ những platform tự xây ở trên. Cột cuối là hiện trạng 
 | Thành phần | Platform mẫu làm thế nào | AIPF hiện nay |
 |---|---|---|
 | **Cửa nhận việc** (channels) | Slack là chính; thêm web, CLI, ticket, trình duyệt cho người không code. Giao diện cho xem agent đang quyết gì, làm gì | Console web (một chỗ cho nhiều dự án), CLI với access token, Jira. Chat chỉ để báo tin |
-| **Trigger** | Ticket gắn nhãn, lịch, sự kiện trên PR, cảnh báo | Người giao (console, CLI) và webhook từ Jira, GitHub. Chưa có lịch |
+| **Trigger** | Ticket gắn nhãn, lịch, sự kiện trên PR, cảnh báo | Người giao (console, CLI) webhook từ Jira, GitHub, và lịch theo cron của từng dự án (từ 2026-12-19). Chưa có trigger từ cảnh báo |
 | **Orchestration** | Luồng viết bằng code, xen bước cố định với bước agent; giới hạn số vòng sửa; trả việc về người khi quá vòng | Có: workflow với các cổng, số lần thử, PM watch dừng run bất thường |
 | **Môi trường** (sandbox) | Mỗi việc một máy đầy đủ dịch vụ như máy engineer; làm nóng sẵn hoặc snapshot, sẵn sàng trong 5 đến 10 giây | Mỗi run một môi trường dùng chung cho mọi vai. Dựng lại mỗi run, khoảng 3 phút |
 | **Harness** (agent CLI) | Thay được: Stripe dùng bản fork của goose, Ramp dùng OpenCode, Spotify dùng Claude Agent SDK | Thay được: Claude Code mặc định, OpenCode đã thử |
@@ -194,7 +198,7 @@ Rút từ những platform tự xây ở trên. Cột cuối là hiện trạng 
 | **Vòng tự kiểm** | Lint tại chỗ trong vài giây, rồi CI; agent chạy app, chụp ảnh, đọc telemetry, dùng môi trường preview | CI và staging thật. Vai nghiệm thu và tester chưa có đủ công cụ của dự án để tự chạy lại phép kiểm (thấy ở OF-24) |
 | **Review và merge** | Agent review trong context mới; duyệt theo mức rủi ro; người duyệt phần rủi ro cao | Reviewer agent, PM agent duyệt theo tiêu chí chấp nhận, PO làm UAT. Chưa phân mức rủi ro |
 | **Governance** | Danh tính và quyền hẹp; không production; chặn mạng ra; audit | Có: token theo phạm vi, không giữ quyền production, audit, tool đi qua gateway, Git đi qua proxy giữ token. Chưa chặn mạng ra |
-| **Điều phối cả loạt repo** | Chọn repo đích, lên lịch, theo dõi tiến độ tập trung | Chưa có. Mỗi deployment một repo |
+| **Điều phối cả loạt repo** | Chọn repo đích, lên lịch, theo dõi tiến độ tập trung | Campaign (từ 2026-12-19): người giao chọn dự án, chia hai đợt, xem bảng tiến độ và chi phí, dừng tất cả. Chưa tự chọn repo theo điều kiện, chưa có màn hình duyệt chung cho các PR của một campaign |
 | **Đo lường** | Tỉ lệ PR do agent, tỉ lệ merge, revert, thời gian chờ review, trace từng phiên | Insights theo dự án: tỉ lệ thành công, xong ngay lần đầu, làm lại và lý do, lead time, thời gian và chi phí theo vai, model, engine. Chưa gộp nhiều dự án |
 
 Hai nhận xét khi đặt AIPF cạnh các platform này:
@@ -285,9 +289,9 @@ Bảng này là nhận định của người viết từ các nguồn ở mục
 
 **Với chính AIPF**, những khoảng cách lớn nhất so với mẫu, theo thứ tự ảnh hưởng tới câu hỏi "có ai muốn dùng
 không": thời gian dựng môi trường (3 phút so với 5 đến 10 giây); vai nghiệm thu và tester chưa tự chạy được phép
-kiểm trong môi trường của dự án; container của session ra internet tự do; chưa có việc tự khởi động theo lịch và
-chưa làm được việc trên nhiều repo. Việc phát triển tính năng đang tạm dừng theo quyết định của chủ dự án ngày
-2026-12-19; danh sách này chỉ để ghi nhận.
+kiểm trong môi trường của dự án; container của session ra internet tự do. Hai khoảng cách còn lại của bản đầu
+(việc tự khởi động theo lịch, việc trên nhiều repo) đã có tính năng từ 2026-12-19 (mục 7.1), nhưng chưa được thử
+trên việc thật.
 
 ### 7.1 Các thế mạnh chọn để bổ sung
 
@@ -300,6 +304,21 @@ Cột "Cỡ" là ước lượng của người viết (S: vài ngày, M: một 
 | 2 | **Hạn mức chi phí theo dự án, số gộp nhiều dự án** | Chi phí là lý do tổ chức cần một chỗ quản lý. Gartner: các hãng chưa có công cụ này | Chi phí theo session, hạn mức theo run (PM watch), Insights theo dự án | Hạn mức theo dự án theo tháng: tới ngưỡng thì báo, tới trần thì không nhận run mới; console chung hiện tổng của mọi dự án | S đến M |
 | 3 | **Việc tự khởi động theo lịch** | Trả lời đúng điểm yếu "chưa chủ động", và mở ra việc nền không ai nhận (nâng dependency, flaky test, dọn nợ). Checkout.com, Stripe | Cron mỗi phút, khởi động bằng nhãn trên ticket, console và CLI | Lịch theo dự án (khi nào, mẫu việc); mỗi lần chạy tạo work item và run; giới hạn số run đang mở của một lịch; quản lý trên console | M |
 | 4 | **Một việc trải ra nhiều repo** | Đây là thế mạnh tổ chức rõ nhất: vá lỗ hổng, nâng framework cho mọi repo. Spotify: 9 giờ so với 8 ngày | Console chung biết mọi dự án; CLI giao việc được cho từng dự án | Một ý định sinh một work item ở mỗi dự án được chọn; chạy theo đợt (một repo trước, rồi phần còn lại); bảng tiến độ; dừng tất cả. Nên làm sau 1 và 2 | M đến L |
+
+**Tình trạng cuối ngày 2026-12-19.** Chủ dự án chọn làm mục 2, 3 và 4. Cả ba đã ở trên `main` của sản phẩm và đã
+deploy. Toàn bộ danh sách, kể cả các mục chưa chọn bên dưới, nằm trong backlog của sản phẩm
+(`docs/organisation-backlog.md` của aipf-sdlc, mã O1 đến O6).
+
+| Thứ tự | Tình trạng | Đã xây | Chưa làm |
+|---|---|---|---|
+| 1 | Trong backlog (O1), chưa làm | Không có gì | Toàn bộ. Container của session vẫn ra internet tự do, nên rủi ro nêu ở cột "Vì sao đáng" còn nguyên |
+| 2 | Đã xây, đã deploy | Hạn mức theo tháng cho từng dự án, đặt từ console (admin) hoặc công cụ deploy. Tới ngưỡng thì báo một lần, tới trần thì mọi cửa giao việc đều từ chối, run đang chạy vẫn chạy tiếp, sang tháng tự mở lại. Màn hình chính của console chung hiện chi phí tháng của các dự án | Hạn mức theo người hoặc theo team; xuất báo cáo chi phí |
+| 3 | Đã xây, đã deploy | Lịch theo dự án: cron và múi giờ, mẫu work item, số run mở tối đa. Bỏ qua lần chạy khi nền tảng tạm dừng, khi vượt hạn mức, hoặc khi lịch đã đủ run mở. Quản lý trên console và CLI. Tối đa 20 lịch một dự án, dày nhất mỗi giờ một lần, luôn chạy bằng Claude Code | File đính kèm trong mẫu; chọn engine hoặc model cho từng lịch; lịch chung cho nhiều dự án |
+| 4 | Đã xây, đã deploy | Campaign ở console chung: một yêu cầu, tối đa 20 dự án, hai đợt (thử ở vài dự án trước), bảng tiến độ và chi phí, dừng tất cả. Mỗi dự án nhận work item và run riêng dưới tên người giao. Quản lý trên console và CLI | Đợt sau tự chạy khi đợt trước đạt; campaign dùng chung cho nhiều người; file đính kèm; màn hình duyệt chung cho các PR. Mục 4 được làm trước mục 1, ngược với khuyến nghị ở bảng trên |
+
+Số đo đầu tiên từ mục 2: chi phí tháng 12 năm 2026 của dự án open-font là $34.77 trên 9 run, tính theo giá niêm
+yết (phần chạy bằng Claude Code nằm trong phí thuê bao cố định). Chưa dự án nào đặt hạn mức. Chưa có lịch hay
+campaign nào được tạo trên hệ thống thật; ba tính năng mới được kiểm bằng test trên CI và các lời gọi chỉ đọc.
 
 Chưa chọn lúc này:
 
