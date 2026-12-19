@@ -12,6 +12,9 @@ Microsoft .NET, OpenAI), ba nghiên cứu đo hiệu quả (METR, DORA, Faros), 
 đo từ các run thật của AIPF. Tài liệu 01, 02 và 04 viết hồi tháng 10, trước khi có số đo nào và chỉ xét sản phẩm
 của các hãng; tài liệu này bổ sung phần còn thiếu. Nguồn và mức tin cậy của từng nguồn ở mục 8.
 
+Bổ sung cùng ngày: mục 3.2, từ bốn ưu điểm chủ dự án nêu thêm (kết nối hệ thống của tổ chức, code không xuống
+máy người, quản lý chi phí tập trung, DevOps cho cả tổ chức) và các ưu điểm cùng loại.
+
 ## 0. Kết luận
 
 - **Nhận xét của chủ dự án đúng.** Với một việc đơn lẻ có engineer ngồi làm, agent trên máy nhanh hơn và chủ động
@@ -23,6 +26,9 @@ của các hãng; tài liệu này bổ sung phần còn thiếu. Nguồn và m�
 - **Ở tầm tổ chức, chỗ nghẽn không còn là viết code.** Khi ai cũng có agent, lượng PR tăng mạnh, và việc dồn sang
   review, kiểm chứng, tích hợp và quyết định (mục 2). Platform là nơi tổ chức làm phần đó một lần cho mọi team:
   môi trường chuẩn, vòng tự kiểm, cổng duyệt, quyền, dấu vết, số đo.
+- **Tập trung một chỗ còn đem lại các lợi ích về vận hành** (mục 3.2): nối sẵn với Jira, Slack, Confluence của tổ
+  chức; code và credential không nằm trên máy người; chi phí quản lý một chỗ; vá lỗ hổng và nâng cấp cho mọi repo
+  cùng lúc; người vào, người ra không phải cài hay thu máy; bằng chứng cho audit tự sinh ra.
 - **Phần lớn các thành phần nay mua sẵn được.** Claude Code đã có cloud session, chạy theo lịch và theo sự kiện, tự
   review PR, quản trị theo tổ chức (mục 5). Một platform tự xây chỉ đáng khi tổ chức cần thứ riêng của mình: quy
   trình và cổng kiểm của mình, sổ việc và môi trường của mình, người không phải engineer giao việc, không phụ thuộc
@@ -86,6 +92,8 @@ trên tự kể.
 
 ## 3. Platform đem lại gì mà agent trên máy không có
 
+### 3.1 Cách làm việc
+
 | Giá trị | Vì sao máy cá nhân không làm được | Ví dụ |
 |---|---|---|
 | **Làm việc không cần người kèm, nhiều việc cùng lúc** | Một người kèm được một, hai phiên. Máy ngủ là agent dừng | Stripe: sự chú ý của lập trình viên là "một trong những tài nguyên hạn chế nhất". Hơn 1.300 PR merge mỗi tuần do agent viết trọn, người chỉ review. Ramp: Claude Code trên máy chỉ chạy được một, hai phiên |
@@ -99,6 +107,74 @@ trên tự kể.
 | **Tích luỹ ở tổ chức** | Prompt, quy tắc, công cụ hay nằm trên máy từng người | Stripe: một MCP server chung gần 500 tool. Ramp: hơn 200 agent khác dựng trên cùng platform. Sửa platform một chỗ, mọi team hưởng |
 
 Các con số trong cột ví dụ do chính tổ chức đó công bố, không ai kiểm độc lập, và hầu như không bài nào nêu chi phí.
+
+### 3.2 Lợi ích của việc tập trung một chỗ
+
+Bốn dòng có dấu (*) là ưu điểm chủ dự án nêu ngày 2026-12-19. Các dòng còn lại cùng loại: thứ gì làm một lần ở
+platform thì mọi team, mọi repo đều có.
+
+**Kết nối**
+
+| Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
+|---|---|---|
+| (*) **Nối sẵn với hệ thống của tổ chức**: sổ việc (Jira), liên lạc (Slack), tri thức (Confluence), Git, giám sát. Nối một lần bằng tài khoản của tổ chức, mọi agent dùng; kết quả và quyết định ghi về đúng nơi tổ chức đang làm việc | Stripe: một MCP server chung gần 500 tool. Ramp: agent nối với Sentry, Datadog, LaunchDarkly, GitHub, Buildkite. Spotify: agent tra chủ sở hữu và tài liệu qua catalog. DORA: "dữ liệu nội bộ mà AI đọc được" là một trong bảy năng lực | Connector cho tracker (Jira), chat (Slack, webhook), docs (Confluence), SCM (GitHub, CodeCommit); knowledge base; quyết định ghi lên Jira |
+
+**Bảo mật**
+
+| Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
+|---|---|---|
+| (*) **Code không xuống máy người**: không lộ khi mất máy, khi máy dính mã độc, khi người nghỉ việc; contractor và người không phải engineer làm việc được mà không cần bản sao code | Vụ Nx "s1ngularity" (tháng 8 năm 2025): gói npm độc chạy trên máy lập trình viên, gọi chính các AI CLI đã cài (Claude, Gemini, Q) ở chế độ bỏ hỏi quyền để lục tìm secret. Hơn một nghìn GitHub token còn hiệu lực bị lộ; hơn 5.500 repo riêng tư bị chuyển thành công khai | PO giao việc và nghiệm thu qua console, không cần checkout. Code chỉ ở GitHub và trong container của run |
+| **Credential không nằm trên máy cá nhân; agent có danh tính riêng**, quyền hẹp, thu hồi một chỗ | Stripe: agent không vào production, không dùng dữ liệu người dùng thật | Token theo phạm vi; AIPF không giữ quyền production |
+| **Một chỗ đặt chính sách dữ liệu**: dữ liệu nào tới model của hãng nào, lưu ở đâu, agent được ra mạng tới đâu | Stripe: không ra mạng tuỳ ý. Claude Code cloud: ba mức mạng cho mỗi môi trường | Danh sách engine được phép theo dự án; dữ liệu knowledge base ở lại Cloudflare |
+| **Tách nhiệm vụ**: bên viết không phải bên duyệt; production tách riêng | Checkout.com: luôn có người duyệt đứng tên. Runway: migration, secret, auth luôn do chủ sở hữu duyệt | Reviewer khác developer; PM agent duyệt PR; PO làm UAT; token không có phạm vi production |
+
+**Chi phí**
+
+| Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
+|---|---|---|
+| (*) **Quản lý chi phí tập trung**: một hoá đơn, chia theo dự án, theo việc, theo vai; đặt hạn mức; dừng việc bất thường; chọn model theo loại việc | Gartner (qua CIO, tháng 6 năm 2026): tới 2028 chi phí AI coding có thể bằng hoặc vượt lương tháng của một engineer; các hãng chưa có công cụ tối ưu chi phí hoàn chỉnh; khuyên đặt ngưỡng token, giám sát tự động, chuyển việc đơn giản sang model nhỏ | Chi phí theo run và theo vai; đổi model của một vai bằng một lệnh; PM watch dừng run bất thường. Chưa có hạn mức chung cho nhiều dự án |
+| **Dùng chung tài nguyên**: môi trường, image, cache build; không cần máy mạnh cho từng người; compute chỉ bật khi có việc | Stripe: nhóm devbox làm nóng sẵn. Ramp: snapshot dùng chung | Image tách ba lớp, chỉ build phần đổi; container chỉ chạy khi có run |
+
+**Vận hành cả tổ chức**
+
+| Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
+|---|---|---|
+| (*) **DevOps cho cả tổ chức**: vá lỗ hổng bảo mật, nâng dependency và framework, đổi cấu hình CI trên mọi repo cùng lúc | Spotify: bản vá Log4j tới các service được quản lý tập trung trong 9 giờ; 20% còn lại làm tay mất 8 ngày. Nâng framework mất 7 ngày thay vì 200 ngày. Với agent, migration tiết kiệm 60 đến 90% thời gian | Chưa có. Mỗi deployment một repo |
+| **Việc nền không ai nhận**: flaky test, issue cũ, nợ kỹ thuật, tài liệu, bổ sung test | .NET: một phần năm số issue giao cho agent đã mở hơn hai năm. Stripe: việc nhỏ khi trực | Giao tay được. Chưa chạy theo lịch |
+| **Phản ứng khi có sự cố**: cảnh báo hoặc ticket khởi động agent điều tra, đề xuất bản sửa | Stripe: ticket flaky test khởi động agent. Ramp: agent đọc telemetry | Chưa có |
+| **Chuẩn chung đặt một chỗ**: quy tắc code, CI, tiêu chí "xong"; đổi chuẩn một lần cho mọi team | Spotify: "golden state" theo loại component, công cụ tự chấm điểm | Vai trò chung cho mọi dự án; quy tắc dự án nằm trong repo; chuẩn AI-ready repo (tài liệu 03) |
+
+**Con người và tính liên tục**
+
+| Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
+|---|---|---|
+| **Người vào, người ra**: không cài máy; người mới và contractor giao việc được ngay; thu quyền một chỗ | Ramp: môi trường cấu hình tập trung, không ai phải cài | Tài khoản console và access token theo phạm vi |
+| **Việc không đứt khi người vắng**: context nằm ở ticket và phiên đã lưu, người khác tiếp được | Ramp: mọi phiên đều công khai trong công ty và nhiều người cùng vào được | Quyết định trên Jira, phiên lưu trong store, giao làm tiếp một việc cũ được |
+| **Chạy ngoài giờ, qua múi giờ**: giao cuối ngày, sáng có PR | Lập luận chung, không có số đo riêng | Có |
+
+**Quản trị và cải tiến**
+
+| Ưu điểm | Căn cứ bên ngoài | AIPF hiện nay |
+|---|---|---|
+| **Bức tranh chung cho người quản lý**: việc nào đang ở đâu, chờ ai, tốn bao nhiêu, trên mọi dự án | Spotify: theo dõi tiến độ thay đổi trên cả fleet | Console chung cho nhiều dự án, mục việc chờ người |
+| **Đổi model, đổi harness một chỗ**; thử cái mới trên cùng một việc | Spotify: agent và model thay được trong CLI nội bộ | Có. Đã chạy Claude Code và OpenCode trên cùng ba việc (2026-11-02) |
+| **Bài học thành quy tắc cho mọi lần sau** | OpenAI: cách sửa "gần như không bao giờ là bảo agent cố hơn", mà là thêm công cụ, quy tắc, phép kiểm vào repo | Quy tắc dự án trong repo; platform đã sửa theo từng run |
+| **Bằng chứng cho audit tự sinh ra**: ai yêu cầu, ai duyệt, đổi gì, bằng quyền nào | Checkout.com: mọi PR qua test, quét bảo mật, người duyệt đứng tên | Audit trong store, dấu vết trên Jira và PR |
+| **Đánh giá agent bằng dữ liệu**: trace từng phiên, tỉ lệ merge, revert | Spotify: trace và LLM chấm diff. Runway: tỉ lệ revert theo loại duyệt | Chưa đo kết quả |
+
+Giới hạn của các ưu điểm này:
+
+- **Code không xuống máy người chỉ đúng với người làm việc hoàn toàn qua platform.** Engineer vẫn làm song song trên
+  máy thì code vẫn ở máy. Lợi ích rõ nhất là với PO, contractor và với credential của agent. Rủi ro không mất đi mà
+  dồn về platform: sandbox phải được chặn mạng và cách ly cho đúng.
+- **Kết nối thì agent trên máy cũng làm được** qua MCP. Khác biệt là nối một lần, bằng tài khoản của tổ chức, ai
+  cũng có cùng một bộ.
+- **Chi phí tập trung không có nghĩa là rẻ hơn.** Platform thêm tiền compute và tiền cho các vai không viết code.
+  Lợi ích là biết tiền đi đâu và chặn được.
+- **Vá cho cả tổ chức là một thay đổi triển khai nhiều lần.** Sai một chỗ là sai mọi repo, nên cần kỷ luật như một
+  lần release: thử trên ít repo trước, CI đủ mạnh, quay lui được. Số liệu Log4j của Spotify là từ script cố định
+  (2021), trước khi họ dùng agent.
+- **Mỗi dòng "chưa có" ở cột AIPF là việc phải xây và nuôi.**
 
 ## 4. Một platform mẫu mực gồm những gì
 
@@ -175,6 +251,10 @@ rất nhiều" đúng: phần hạ tầng đã thành hàng phổ thông.
 | Quy trình, cổng kiểm | Tuỳ người | Tổ chức tự ghép từ các phần | Cố định bằng code |
 | Dấu vết theo việc | Không | Theo phiên | Theo ticket, qua từng môi trường |
 | Số đo | Theo người | Theo người, theo phiên | Theo việc, theo vai |
+| Kết nối Jira, Slack, Confluence | Mỗi người tự cấu hình | Connector theo người hoặc theo môi trường | Nối một lần cho mọi agent |
+| Bản sao code trên máy người | Có | Không | Không |
+| Quản lý chi phí | Theo ghế | Theo người và theo tổ chức | Theo dự án, việc, vai; hạn mức do tổ chức đặt |
+| Vá lỗi, nâng cấp cho mọi repo | Từng người, từng repo | Tự ghép bằng scheduled task hoặc GitHub Action | Một ý định trải ra mọi repo, theo dõi một chỗ |
 | Công xây và nuôi | Không | Cấu hình | Lớn. Ramp có một team khoảng 5,5 người cho platform của họ |
 | Phụ thuộc một hãng | Có | Có | Thay harness và model được |
 
@@ -189,7 +269,9 @@ Bảng này là nhận định của người viết từ các nguồn ở mục
 - có nhiều repo cần cùng một thay đổi;
 - có người không phải engineer cần giao việc và nhận kết quả;
 - tổ chức phải chứng minh ai làm gì, bằng quyền nào, tốn bao nhiêu;
-- review đã thành chỗ nghẽn, cần một nơi đặt vòng tự kiểm và duyệt theo rủi ro.
+- review đã thành chỗ nghẽn, cần một nơi đặt vòng tự kiểm và duyệt theo rủi ro;
+- có contractor hoặc yêu cầu bảo mật không cho code nằm trên máy cá nhân;
+- chi phí AI đã đủ lớn để phải chia theo dự án và đặt hạn mức.
 
 **Chưa đáng khi:**
 
@@ -240,6 +322,15 @@ liên quan.
   <https://dora.dev/ai/capabilities-model/>, <https://dora.dev/capabilities/>
 - Faros, "The AI Engineering Report 2026: The Acceleration Whiplash" (2026-04-12, hãng):
   <https://www.faros.ai/blog/ai-acceleration-whiplash-takeaways>
+
+**Vận hành, bảo mật, chi phí**
+
+- Google Cloud, "Spotify keeps engineers and code in tune with fleet management" (2023-10-10):
+  <https://cloud.google.com/blog/products/devops-sre/how-spotify-implemented-fleet-management>
+- Wiz, "s1ngularity: supply chain attack leaks secrets on GitHub" (2025-08-27, hãng bảo mật):
+  <https://www.wiz.io/blog/s1ngularity-supply-chain-attack>
+- CIO, "AI coding token costs are on track to rival human payroll" (2026-06-24, thuật lại dự báo của Gartner; chưa
+  đọc bản gốc của Gartner): <https://www.cio.com/article/4189149/ai-coding-token-costs-are-on-track-to-rival-human-payroll.html>
 
 **Thành phần của platform (hãng)**
 
