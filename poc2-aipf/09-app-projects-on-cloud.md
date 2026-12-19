@@ -617,6 +617,44 @@ không lỗi, không chạy lại, 2,26 USD theo ước tính của CLI.
 - **Ghi nhận:** `./font all` nay luôn dựng kèm UFO; phép thử của cache chưa nằm trong CI; danh sách module dùng
   chung của bộ dựng là danh sách cố định, thêm module mới thì phải thêm tay. UAT chờ chủ dự án.
 
+**Developer chạy Opus 5.5, và run thứ mười một: OF-24 (2026-12-19).** Theo lời chủ dự án, developer agent của
+`aipf-of` và `aipf-otlx` chạy `claude-opus-5-5`; engine vẫn là Claude Code, bốn vai trò còn lại giữ Sonnet 5.5.
+Model của từng vai trò là một dòng trong store của dự án: tab Agents của console ghi nó, và nay công cụ deploy cũng
+ghi được (`providers/cloudflare/aipf.sh agents developer claude-opus-5-5`, aipf-sdlc `877de5e`; cùng commit đó bộ
+tài liệu của sản phẩm được cập nhật). Access token không đổi được model, theo thiết kế.
+
+OF-24 là run đầu tiên trên cấu hình này, giao qua CLI bằng `aipf work --title --file --attach`: đưa phép thử của
+cache vào `./font all` và cho máy kiểm danh sách module dùng chung (hai chỗ hở ghi nhận sau OF-21). Tới UAT sau
+35 phút 57 giây, một lần chạy, không lỗi, không hỏi người, 2,48 USD theo ước tính của CLI.
+
+| Bước | Giây |
+|---|---|
+| PM | 69 |
+| Designer (phần lớn là chờ môi trường của run, 203 giây) | 191 |
+| Developer, Opus 5.5 (session 973 giây, 32 lượt, 1,57 USD) | 993 |
+| CI, một lần (prepare 202, `test_unit` 5) | 245 |
+| Reviewer (chạy song song với CI) | 57 |
+| PM nghiệm thu | 54 |
+| Image | 65 |
+| Deploy staging (rollout 402) | 412 |
+| Tester | 88 |
+
+- **Kết quả:** PR 11 (6 file, +122 −10) đã vào `staging` ở `21b440f`. Developer giữ danh sách gõ tay và thêm phép
+  kiểm chỉ đọc (`tools/build.py --kiem-chung`: mọi import ở mọi độ sâu, kể cả trong hàm); `./font all` chạy phép
+  kiểm đó và `cache.py --thu` trước khi dựng, một trong hai lỗi thì dừng.
+- **Số đo của developer:** `./font all` khi không sửa gì 5,4 giây trước, 6,2 đến 7,3 giây sau; 11283 file đầu ra
+  giống từng byte; ba lần thử cố ý làm hỏng đều dừng với exit 1.
+- **Kiểm lại ngoài run** trên commit đã merge: `--kiem-chung` 0,8 giây, đủ; `cache.py --thu` 0,1 giây, đạt; thêm
+  một import chưa khai báo thì exit 1, nêu tên module và file.
+- **So với OF-21** (developer Sonnet 5.5: 1482 giây, run 2,26 USD, 44 phút 24 giây): bước developer còn 993 giây,
+  run 2,48 USD. Hai work item khác nhau, nên đây chưa phải phép so sánh ngang hàng giữa hai model.
+- **Vẫn chưa đo:** prepare của CI lại dựng đầy đủ (202 giây), lần này là đúng, vì thay đổi đụng file mà mọi họ
+  phụ thuộc. Prepare còn vài giây cần một thay đổi chỉ đụng một họ.
+- **Ghi nhận:** PM nghiệm thu và tester không tự chạy `./font all` hay phép kiểm mới (sandbox của PM thiếu một thư
+  viện của dự án); cả hai dựa vào log của developer và CI, và có nói rõ. Giới hạn developer nêu: bước web chưa có
+  phép kiểm tương tự; module nạp bằng `importlib` theo tên không bị bắt. OF-24 đứng trên mã của OF-21. UAT chờ chủ
+  dự án.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -772,3 +810,6 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     CI; rollout trên container Staging mới khởi động vẫn dựng đầy đủ, vì ở đó chưa có kết quả nào để dùng lại.
 26. **Ngưỡng của PM watch:** 15 USD và 180 phút cho mỗi run là mặc định của platform; đổi bằng `RUN_WATCH_COST_USD`
     và `RUN_WATCH_MINUTES` trong `settings.env` của từng dự án, rồi deploy.
+27. **UAT của OF-21 và OF-24 (2026-12-19, mục 3):** cả hai đang ở staging và chờ chủ dự án nghiệm thu trên console.
+    OF-24 đứng trên mã của OF-21, nên Revert OF-21 thì OF-24 phải làm lại. Developer agent của hai dự án đang chạy
+    `claude-opus-5-5`; đổi lại bằng `providers/cloudflare/aipf.sh agents developer claude-sonnet-5-5`.

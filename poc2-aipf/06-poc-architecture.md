@@ -1666,3 +1666,19 @@ full build, 4.5 s with nothing changed, 39 s with one family changed. The stagin
 container has nothing to reuse. CI's prepare was still a full build, the run's environment being older than the change;
 seconds are expected from the next run, not measured. The reviewer, the PM's acceptance review and the tester each named
 what they did not check and what they saw beyond the criteria.
+
+**The developer on Opus 5.5, and OF-24 (2026-12-19).** At the owner's word the developer agent runs on
+`claude-opus-5-5` in both app projects; the engine stays Claude Code and the other roles stay on Sonnet 5.5. The model
+of a role is a row in the project's store; the console's Agents tab writes it, and now the deploy tool does too
+(`providers/cloudflare/aipf.sh agents developer claude-opus-5-5`, aipf-sdlc `877de5e`, with the product's documents
+brought up to date in the same commit). An access token cannot change it, by design. OF-24 was the first run on it,
+given through the CLI with a title, a brief file and an attachment: the cache's own test and a machine check of the
+shared-module list inside the project's `./font all`. At the UAT after 35 min 57 s, one attempt, no question to a
+person, 2.48 USD by the CLI's estimate: PM 69 s, designer 191 s (most of it waiting for the run's environment, 203 s),
+developer 993 s (session 973 s, 32 turns, 1.57 USD), CI 245 s (prepare 202 s, `test_unit` 5 s), reviewer 57 s, PM
+acceptance 54 s, image 65 s, staging 412 s (rollout 402 s), tester 88 s. Against OF-21 the developer step fell from
+1482 s to 993 s and the run cost rose from 2.26 to 2.48 USD, but the two work items differ: this is no like-for-like
+comparison of the models. CI's prepare was a full build again, rightly, since the change touched files every family
+depends on; a prepare of seconds is still not measured. The PM's acceptance review and the tester did not run the new
+checks themselves (the PM's sandbox lacked one of the project's libraries) and said so; the checks were run again
+outside the run on the merged commit: both pass, and an undeclared import ends with exit 1. The UAT is the owner's.
