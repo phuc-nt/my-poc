@@ -1643,3 +1643,17 @@ UAT with a note on the quality. Findings, not fixed: a run that goes on from an 
 work item keeps the status the stopped run left; a UAT approved with a note starts nothing; CI runs twice and does not
 reuse the run's environment; the agents passed glyphs of uneven weight that the acceptance criteria did not cover. Not
 checked: staging by another party than the tester agent, and the pull request's description.
+
+**The fixes after that run (2026-12-19, product at `38bfb4b`, 784 tests on CI, deployed to the three Workers; none seen
+on a real run yet).** A UAT approved with a note makes a proposed work item of the note (label `aipf-proposed`, related
+to the run's work item; a box to untick in the console and `--no-follow-up` in the CLI for a remark). A run that goes on
+from an open pull request takes it as its own. A transition to the status an item already has answers `already: true`,
+and the OF Jira workflow's "Reopen" also leaves "Under Review" (the OTLX workflow is not changed). The runner merges the
+base into a branch an earlier run left behind it before the developer works, so CI runs once. The role prompts: the
+developer looks at the whole result and lists known defects, the reviewer gives `changes` for a defect a person would
+see at once, the PM's acceptance review and the tester list what they saw beyond the criteria, the PM writes a criterion
+on the level of finish when a result is judged by eye, and a command that takes minutes runs once. The 401 s staging
+rollout is not a platform defect: 380 s of it is the project's own release command on the `standard-1` staging
+container. The root of the time lost: each full build of the catalogue runs on one thread, about nine of them in the
+run, about 2025 s, three quarters of its wall time. Open: the same build took about 370 s in the developer's session and
+173 s in the builder, both `standard-3`.

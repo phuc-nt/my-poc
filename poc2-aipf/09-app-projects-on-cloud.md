@@ -563,7 +563,7 @@ dự án quyết. Đã deploy lên cả ba Worker trong 2 phút 57 giây (chỉ 
 - **Thời gian các bước:** dựng môi trường của run 197 giây; CI 393 giây, rồi 385 giây lần nữa sau khi cập nhật
   nhánh; image 68 và 52 giây (`exclude` giữ bản phát hành dưới giới hạn, lần đầu thấy trên run thật); deploy
   staging 405 giây (rollout 401 giây). Developer mất 12 trong 13 phút cho hai lần `./font all`.
-- **Phát hiện, chưa sửa:**
+- **Phát hiện (đã xử lý ngày 2026-12-19, xem "Sửa sau run thứ chín" ngay bên dưới):**
   1. Run đi tiếp từ PR đang mở không cập nhật được PR: `update_pull_request` báo run chưa có PR.
   2. Work item giữ trạng thái "Under Review" của run bị dừng trước đó; agent chuyển trạng thái không được.
   3. UAT duyệt kèm ghi chú thì run kết thúc; ghi chú chỉ được chép lên Jira, không sinh việc tiếp theo.
@@ -572,6 +572,24 @@ dự án quyết. Đã deploy lên cả ba Worker trong 2 phút 57 giây (chỉ 
   6. Tiêu chí nghiệm thu đều đạt, nhưng ảnh `xem` của developer cho thấy các chữ vẽ thêm ngoài 12 chữ trên bìa
      đậm nhạt không đều; reviewer và PM nghiệm thu không nêu.
 - **Chưa kiểm:** staging (tôi không tự mở), các góc chữ mà chủ dự án nhắc, mô tả của PR 9.
+
+**Sửa sau run thứ chín (2026-12-19).** Sản phẩm ở `38bfb4b`, CI 784 test đạt, đã deploy cả ba Worker. Chưa có
+run nào sau lần deploy, nên chưa điều nào được thấy trên run thật.
+
+| Phát hiện | Cách xử lý | Trạng thái |
+|---|---|---|
+| 1. Run đi tiếp không cập nhật được PR | Run nhận PR đang mở trên nhánh của nó làm PR của mình | Đã sửa, có test |
+| 2. Trạng thái Jira kẹt | Chuyển tới trạng thái đang có thì trả `already: true`; workflow Jira của OF: "Reopen" đi được cả từ "Under Review" | Đã sửa; workflow của OTLX chưa đổi |
+| 3. UAT duyệt kèm ghi chú không sinh việc | Ghi chú thành một work item đề xuất (nhãn `aipf-proposed`, liên kết với work item của run); không agent nào làm cho tới khi có người start run. Bỏ tick ở màn hình UAT, hoặc `--no-follow-up` trên CLI, nếu chỉ là nhận xét | Đã sửa, có test |
+| 4. CI chạy hai lần | Runner merge nhánh gốc vào nhánh cũ trước khi developer làm, rồi push; conflict thì báo developer ngay | Đã sửa; phần git kiểm trong repo thử |
+| 5. Rollout staging 401 giây | Không phải lỗi platform: 380 giây là lệnh release của chính dự án (`./font site`) trên container Staging `standard-1` | Không đổi; chờ chủ dự án chọn |
+| 6. Chất lượng lọt qua các agent | Prompt của năm vai trò: developer nhìn toàn bộ kết quả và ghi **Known defects**; reviewer trả `changes` khi có lỗi người nhìn là thấy; PM nghiệm thu và tester ghi phần thấy ngoài tiêu chí; PM viết tiêu chí về mức hoàn thiện khi kết quả được đánh giá bằng mắt | Đã đổi prompt; chưa đo |
+| Developer chạy `./font all` hai lần | Prompt: lệnh mất nhiều phút thì chạy một lần và giữ output | Đã đổi prompt; chưa đo |
+
+Gốc chung của ba điều về thời gian: mỗi lần `./font site` hoặc `./font all` dựng lại cả catalogue trên một luồng;
+run này có khoảng chín lần dựng đầy đủ, khoảng 2025 giây, tức ba phần tư thời gian của run. Còn mở: `./font all`
+mất khoảng 370 giây trong session của developer và 173 giây trong Builder, cùng cỡ `standard-3`; chưa rõ nguyên
+nhân.
 
 ## 4. Vận hành
 
@@ -722,5 +740,8 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     OF-18 và Staging OF-20 đã Done. Chờ chủ dự án: ghi chú UAT về các góc chữ (cần một work item mới nếu muốn làm
     tiếp), tên chính thức của họ chữ, và release production. Developer agent của run trước có đề xuất OF-19, và PM
     agent có một đề xuất cho project memory: chờ chủ dự án đọc.
+    Các phát hiện của run này đã được xử lý trong sản phẩm (mục 3, "Sửa sau run thứ chín"). Chờ chủ dự án thêm:
+    build tăng dần trong công cụ của open-font hoặc container Staging lớn hơn (rollout 401 giây), và workflow
+    Jira của OTLX ("Reopen" mới chỉ đi từ "Cancelled").
 26. **Ngưỡng của PM watch:** 15 USD và 180 phút cho mỗi run là mặc định của platform; đổi bằng `RUN_WATCH_COST_USD`
     và `RUN_WATCH_MINUTES` trong `settings.env` của từng dự án, rồi deploy.
