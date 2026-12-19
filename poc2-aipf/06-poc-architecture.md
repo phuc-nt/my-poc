@@ -1648,7 +1648,7 @@ checked: staging by another party than the tester agent, and the pull request's 
 on a real run yet).** A UAT approved with a note makes a proposed work item of the note (label `aipf-proposed`, related
 to the run's work item; a box to untick in the console and `--no-follow-up` in the CLI for a remark). A run that goes on
 from an open pull request takes it as its own. A transition to the status an item already has answers `already: true`,
-and the OF Jira workflow's "Reopen" also leaves "Under Review" (the OTLX workflow is not changed). The runner merges the
+and the OF Jira workflow's "Reopen" also leaves "Under Review" (the OTLX workflow got the same change that day). The runner merges the
 base into a branch an earlier run left behind it before the developer works, so CI runs once. The role prompts: the
 developer looks at the whole result and lists known defects, the reviewer gives `changes` for a defect a person would
 see at once, the PM's acceptance review and the tester list what they saw beyond the criteria, the PM writes a criterion

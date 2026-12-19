@@ -579,7 +579,7 @@ run nào sau lần deploy, nên chưa điều nào được thấy trên run th�
 | Phát hiện | Cách xử lý | Trạng thái |
 |---|---|---|
 | 1. Run đi tiếp không cập nhật được PR | Run nhận PR đang mở trên nhánh của nó làm PR của mình | Đã sửa, có test |
-| 2. Trạng thái Jira kẹt | Chuyển tới trạng thái đang có thì trả `already: true`; workflow Jira của OF: "Reopen" đi được cả từ "Under Review" | Đã sửa; workflow của OTLX chưa đổi |
+| 2. Trạng thái Jira kẹt | Chuyển tới trạng thái đang có thì trả `already: true`; workflow Jira của OF: "Reopen" đi được cả từ "Under Review" | Đã sửa; workflow của OTLX đổi cùng ngày, giống OF |
 | 3. UAT duyệt kèm ghi chú không sinh việc | Ghi chú thành một work item đề xuất (nhãn `aipf-proposed`, liên kết với work item của run); không agent nào làm cho tới khi có người start run. Bỏ tick ở màn hình UAT, hoặc `--no-follow-up` trên CLI, nếu chỉ là nhận xét | Đã sửa, có test |
 | 4. CI chạy hai lần | Runner merge nhánh gốc vào nhánh cũ trước khi developer làm, rồi push; conflict thì báo developer ngay | Đã sửa; phần git kiểm trong repo thử |
 | 5. Rollout staging 401 giây | Không phải lỗi platform: 380 giây là lệnh release của chính dự án (`./font site`) trên container Staging `standard-1` | Không đổi; chờ chủ dự án chọn |
@@ -740,8 +740,9 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     OF-18 và Staging OF-20 đã Done. Chờ chủ dự án: ghi chú UAT về các góc chữ (cần một work item mới nếu muốn làm
     tiếp), tên chính thức của họ chữ, và release production. Developer agent của run trước có đề xuất OF-19, và PM
     agent có một đề xuất cho project memory: chờ chủ dự án đọc.
-    Các phát hiện của run này đã được xử lý trong sản phẩm (mục 3, "Sửa sau run thứ chín"). Chờ chủ dự án thêm:
-    build tăng dần trong công cụ của open-font hoặc container Staging lớn hơn (rollout 401 giây), và workflow
-    Jira của OTLX ("Reopen" mới chỉ đi từ "Cancelled").
+    Các phát hiện của run này đã được xử lý trong sản phẩm (mục 3, "Sửa sau run thứ chín"). Chủ dự án đã chọn (2026-12-19):
+    workflow Jira của OTLX đổi giống OF ("Reopen" đi từ Under Review, Approved, Done, Cancelled), và build tăng
+    dần trong công cụ của open-font, giao thành work item OF-21 qua CLI. Build tăng dần giúp phiên developer và
+    CI; rollout trên container Staging mới khởi động vẫn dựng đầy đủ, vì ở đó chưa có kết quả nào để dùng lại.
 26. **Ngưỡng của PM watch:** 15 USD và 180 phút cho mỗi run là mặc định của platform; đổi bằng `RUN_WATCH_COST_USD`
     và `RUN_WATCH_MINUTES` trong `settings.env` của từng dự án, rồi deploy.
