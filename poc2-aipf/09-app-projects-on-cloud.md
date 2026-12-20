@@ -771,11 +771,38 @@ trong đợt này cả năm role của hai dự án chạy `claude-opus-5-5`, v�
   định và checksum; rule của Semgrep ghim theo một commit, giữ trong cache, không chép vào repo; phép tự thử với
   phát hiện cài sẵn; không bao giờ hiện giá trị của secret; không có danh sách bỏ qua. Sau khi merge: hai lịch đêm
   chuyển sang gọi lệnh đó, và các host của công cụ vào `EGRESS_ALLOW` trước khi thử `enforce`.
+- **Hai run cài công cụ quét, và hai câu hỏi xin quyền.** Cả hai developer agent dừng lại hỏi người vì bước cài
+  nằm trong `.aipf/`. Chủ dự án giao agent vận hành trả lời thay "sao cho hợp lý, để test các tình huống khác
+  nhau", rồi sau đó giao luôn quyền duyệt mọi thứ tới hết staging (pull request, UAT, câu hỏi của agent);
+  production vẫn là của chủ dự án.
+
+| | OF-39 (open-font) | OTLX-31 (on-thi-lai-xe) |
+|---|---|---|
+| Câu trả lời (06:40 UTC) | Từ chối, bằng văn bản tự do, kèm lý do và rút một acceptance criterion | Cho phép, nguyên văn lựa chọn của agent |
+| Agent làm gì | Để nguyên `.aipf/`; bước cài thành lệnh theo yêu cầu `./font quet --cai` | Sửa đúng một dòng `setup` đã xin; cài lỗi chỉ cảnh báo |
+| Ai duyệt pull request | PM agent (PR 16, merge 07:10 UTC) | Người (PR 9): đường dẫn `scripts/security-*` rơi vào risk class "authentication and permissions"; agent vận hành duyệt thay lúc 07:31 UTC |
+| Số lượt làm lại | 1: reviewer agent bắt được `--ra <thư mục>` xoá mọi `.json` và `.log` có sẵn | 0 |
+| Chi phí (ước tính của CLI) | 11,17 USD | 6,27 USD |
+| Tới UAT | 07:17 UTC (70 phút) | 07:33 UTC (84 phút, trong đó khoảng 53 phút chờ người) |
+| Lần quét đầu trên repo | osv-scanner 0, semgrep 57 (15 high, 42 medium), gitleaks 0 | osv-scanner 51 (1 critical, 17 high, 26 medium, 7 low), semgrep 115 (medium), gitleaks 0 |
+
+  Điều thấy được: (1) cả hai kiểu trả lời đều được agent làm theo, và reviewer, PM agent nghiệm thu theo các
+  criterion còn lại sau khi một criterion bị rút; (2) cùng một loại thay đổi nhưng một bên cần người duyệt, một bên
+  không, chỉ vì tên file (risk class xếp theo đường dẫn); (3) bước acceptance review của PM agent vẫn không đọc
+  được mô tả của pull request; (4) lời duyệt qua token được ghi rõ trên pull request là của tài khoản nào, qua
+  token nào. Cả bốn UAT (OTLX-27, OF-36, OF-39, OTLX-31) do agent vận hành approve theo lời chủ dự án, sau khi
+  kiểm staging trả 200 (trang chủ, và `/api/health`, `/api/me` với on-thi-lai-xe); kiểm chức năng dựa vào tester
+  agent.
+- **Hai lịch đêm đã chuyển sang lệnh quét của repo** (`5c70399a`: `./font quet --cai` rồi `./font quet`;
+  `c9d4f35b`: `npm run security:scan`). Dependency sửa theo quy tắc cũ; phát hiện trong code chỉ liệt kê theo rule,
+  không sửa, không tắt; secret chỉ nêu rule, file, dòng, commit, không bao giờ hiện giá trị, không viết lại lịch
+  sử git. Vì các phát hiện của Semgrep còn nguyên (57 và 115), mỗi đêm lịch sẽ comment danh sách rồi decline cho
+  tới khi có người quyết định về chúng. Lần chạy tự động đầu tiên: 19:30 và 20:00 UTC ngày 2026-12-20.
 - **Tên gọi:** cụm lịch này là Continuous Maintenance, đứng cạnh CI và CD, gồm bốn nhóm Security, Freshness, Code
   health, Release readiness. Đã viết vào bộ philosophy của aipf-sdlc (`45c16d4`, `ac566cb`): lý do 13 của tài liệu
   01 và việc 19 của tài liệu 02. Không có tài liệu 03: bản nháp đã bỏ sau câu hỏi của chủ dự án.
-- **Chi phí của ngày 2026-12-20** theo ước tính của CLI, tới trước OF-39 và OTLX-31: 18,08 + 8,31 + 3,73 = 30,12 USD.
-  Budget tháng của open-font: 43,63 trên 100 USD lúc 06:05 UTC.
+- **Chi phí của ngày 2026-12-20** theo ước tính của CLI: 18,08 + 8,31 + 3,73 + 11,17 + 6,27 = 47,56 USD.
+  Budget tháng của open-font: 56,10 trên 100 USD (14 run) lúc 07:40 UTC.
 
 ## 4. Vận hành
 
@@ -942,9 +969,9 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
     (`aipf.sh readiness confirm staging-data|product-owner`); nhập baseline trước AIPF (`aipf.sh baseline`); quyết
     định có đưa các role về `claude-sonnet-5-5` không; và schedule chạy đêm `c133cf7b` trên `aipf-otlx` (tắt bằng
     `aipf schedule off c133cf7b --project aipf-otlx`).
-29. **Sau đợt Continuous Maintenance (2026-12-20, mục 3):** nghiệm thu UAT của OTLX-27 và OF-36 (bản vá
-    dependency), rồi của OF-39 và OTLX-31 (bộ công cụ quét) khi chúng tới staging; quyết định các bản vá cần major
-    mới của on-thi-lai-xe (`vite` 6, `react-router` 7, `wrangler` với `miniflare` 5, `tsx` với `esbuild` 0.25) có
-    thành work item không; bật cảnh báo vulnerability của nơi giữ code; chọn các lịch khác muốn thêm (nâng
-    dependency hằng tuần, report release hằng tuần, quét secret, sức khoẻ test, tài liệu lệch với code); và có sửa
-    platform để bước acceptance review đọc được mô tả của pull request không.
+29. **Sau đợt Continuous Maintenance (2026-12-20, mục 3):** bốn UAT (OTLX-27, OF-36, OF-39, OTLX-31) đã được agent
+    vận hành approve theo lời chủ dự án. Còn lại: release lên production những gì đang chờ trên `staging`; quyết
+    định các bản vá cần major mới của on-thi-lai-xe (`vite` 6, `react-router` 7, `wrangler` với `miniflare` 5, `tsx`
+    với `esbuild` 0.25) có thành work item không; làm gì với các phát hiện của Semgrep (57 ở open-font, 115 ở
+    on-thi-lai-xe); bật cảnh báo vulnerability của nơi giữ code; chọn các lịch khác muốn thêm; có sửa platform để
+    bước acceptance review đọc được mô tả của pull request không; và có đổi cách xếp risk class theo tên file không.
