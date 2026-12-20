@@ -699,9 +699,26 @@ trong đợt này cả năm role của hai dự án chạy `claude-opus-5-5`, v�
   `site/site.json` của `open-font` còn ghi số cũ), 12 mức thấp.
 - **T5, readiness check trên hai repo thật:** mỗi dự án 4 đạt, 2 không đạt, 2 chờ người xác nhận. Không đạt: CI
   không chạy trên pull request (mỗi repo chỉ có `deploy.yml` chạy tay), và `main`, `staging` không được bảo vệ.
-  Để đóng điểm CI, OTLX-21 đã được giao; PM agent của nó hỏi có được phép thêm workflow CI trong run này không,
-  và run đang chờ chủ dự án trả lời.
-- **Chi phí của đợt kiểm chứng** theo ước tính của CLI: T3 8,03 USD, T1 7,81 USD, OTLX-21 0,18 USD, tổng 16,02 USD;
+  Để đóng điểm CI, OTLX-21 đã được giao; PM agent của nó hỏi có được phép thêm workflow CI trong run này không.
+  Chủ dự án cho phép (2026-12-20); từ câu trả lời tới UAT mất 8 phút 30 giây, qua lượt đầu, 2,24 USD. PR 7 thêm
+  `.github/workflows/ci.yml` (chạy trên `pull_request` vào `staging` và `main`: `npm ci`, `npm run build`,
+  `npm test`; quyền `contents: read`, không secret, không deploy) và hai dòng trong `AGENTS.md`. Check "CI / Build
+  and unit tests" trên PR 7 xanh. Sau khi merge, readiness của on-thi-lai-xe là 5 đạt, 1 không đạt (branch
+  protection), 2 chờ người xác nhận.
+- **Một lỗ hổng thấy được từ OTLX-21:** PR 7 không dừng chờ người duyệt. Reviewer agent và PM agent approve, merge
+  queue merge vào `staging`. Lý do: lớp rủi ro `infrastructure` cố ý không chứa `.github/`, vì thư mục đó thuộc
+  nhóm file được bảo vệ (guarded files: `.github/`, `.aipf/`, `.claude/`, `.agents/`, `AGENTS.md`, `CLAUDE.md`);
+  mà cả hai dự án đang đặt `PERSON_REVIEWS=none` (quyết định 2026-12-18), tức là giao nhóm file đó cho PM agent.
+  Kết quả: với `none`, một workflow GitHub Actions lên `staging` chỉ qua review của agent, trong khi file GitLab
+  CI hay Jenkins luôn thuộc về người. Bước duy nhất của người trước khi merge là câu hỏi của PM agent. Một
+  deployment đóng được ngay bằng `RISK_PATHS=.github/workflows/`; có đưa vào mặc định của sản phẩm hay không là
+  quyết định của chủ dự án. Vì vậy vẫn chưa có PR thật nào rơi vào một lớp rủi ro.
+- **UAT của năm run** (OTLX-8, OTLX-10, OTLX-11, OTLX-20, OF-33) đã được approve ngày 2026-12-20, do agent vận
+  hành làm thay theo lời chủ dự án, sau khi kiểm trên commit của `staging`: on-thi-lai-xe `npm ci`, `npm test`
+  (104 test, 0 fail; link check 4691 link, 1199 link được cho qua bởi allow-list, 0 hỏng) và `npm run build` đều
+  qua; open-font link check 0 lỗi và bắt được link cố ý làm hỏng; các trang staging trả 200. Cả năm ở trạng thái
+  Done, chờ release production.
+- **Chi phí của đợt kiểm chứng** theo ước tính của CLI: T3 8,03 USD, T1 7,81 USD, OTLX-21 2,24 USD, tổng 18,08 USD;
   nhánh ở máy của T3 thêm 1,39 USD. Cloudflare từ 2026-12-01 đến 20 theo giá niêm yết, trước allowance: `aipf-otlx`
   0,52 USD, `aipf-of` 2,66 USD.
 
@@ -863,9 +880,10 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 27. **UAT của OF-21 và OF-24 (2026-12-19, mục 3):** cả hai đang ở staging và chờ chủ dự án nghiệm thu trên console.
     OF-24 đứng trên mã của OF-21, nên Revert OF-21 thì OF-24 phải làm lại. Developer agent của hai dự án đang chạy
     `claude-opus-5-5`; đổi lại bằng `providers/cloudflare/aipf.sh agents developer claude-sonnet-5-5`.
-28. **Sau đợt 2026-12-20 (mục 3, "Sáu nâng cấp và năm thử nghiệm"):** nghiệm thu UAT của OTLX-8, OTLX-10, OTLX-11,
-    OTLX-20 và OF-33; trả lời câu hỏi của PM agent trong OTLX-21 (cho phép agent thêm workflow CI hay không); bật
-    branch protection cho `main` và `staging` của hai repo; xác nhận hai điểm readiness
+28. **Sau đợt 2026-12-20 (mục 3, "Sáu nâng cấp và năm thử nghiệm"):** nghiệm thu UAT của OTLX-21 (đã kiểm, chưa
+    approve); quyết định `.github/workflows/` có thuộc về người duyệt không (`RISK_PATHS`, hoặc mặc định của sản
+    phẩm); release production cho các thay đổi đang chờ trên `staging`; 1199 link tới ảnh scan chưa từng có trong
+    repo on-thi-lai-xe; có thêm schedule đêm đọc thông báo vá bảo mật không; bật branch protection cho `main` và `staging` của hai repo; xác nhận hai điểm readiness
     (`aipf.sh readiness confirm staging-data|product-owner`); nhập baseline trước AIPF (`aipf.sh baseline`); quyết
     định có đưa các role về `claude-sonnet-5-5` không; và schedule chạy đêm `c133cf7b` trên `aipf-otlx` (tắt bằng
     `aipf schedule off c133cf7b --project aipf-otlx`).
