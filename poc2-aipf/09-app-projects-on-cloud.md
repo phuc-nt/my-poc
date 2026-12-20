@@ -722,6 +722,61 @@ trong đợt này cả năm role của hai dự án chạy `claude-opus-5-5`, v�
   nhánh ở máy của T3 thêm 1,39 USD. Cloudflare từ 2026-12-01 đến 20 theo giá niêm yết, trước allowance: `aipf-otlx`
   0,52 USD, `aipf-of` 2,66 USD.
 
+### Continuous Maintenance: lịch quét bảo mật hằng đêm và bộ công cụ quét (2026-12-20)
+
+- **UAT của OTLX-21** đã được approve lúc 05:31 UTC, do agent vận hành làm thay theo lời chủ dự án (chỉ cho run đó).
+- **Kiểm tổng thể (khoảng 05:30 UTC, chỉ đọc):** hai dự án không có run nào đang chạy hay chờ. Điểm bất thường đã
+  báo chủ dự án: cả hai repo có vulnerability đã công bố trong dependency, trong khi tính năng cảnh báo của nơi giữ
+  code đang tắt; `staging` đi trước `main` 14 commit (on-thi-lai-xe) và 26 commit (open-font); open-font còn hai nhánh
+  thừa `agent/OF-1`, `agent/OF-29`; egress một ngày qua có vài host ngoài danh sách (`workers.cloudflare.com`,
+  `api.github.com`, `github.com`, `clients2.google.com`).
+- **Hai lịch mới, đều đang bật:** `c9d4f35b` "nightly-security-scan" trên `aipf-otlx` (02:30 giờ Việt Nam) và
+  `5c70399a` trên `aipf-of` (03:00), mỗi lịch tối đa 2 run mở. PM agent quét trước (`npm audit` trên lockfile, thêm
+  `pip-audit` với open-font); không có gì thì comment rồi decline; có thì developer nâng lên bản vá thấp nhất trong
+  cùng major version, chỉ đổi file khai báo dependency, không `--force`, không package mới; phần không sửa được
+  ghi vào mục "Chưa sửa". Cả hai được chạy thử bằng tay lúc 05:35 UTC, mọi role `claude-opus-5-5`.
+
+| | OF-36 (open-font) | OTLX-27 (on-thi-lai-xe) |
+|---|---|---|
+| Tới UAT | 06:02 UTC, khoảng 27 phút | 06:03 UTC, khoảng 28 phút |
+| Chi phí (ước tính của CLI) | 3,73 USD | 8,31 USD |
+| Số lượt làm lại | 0 | 1 |
+| Pull request | 15, merge vào `staging` 05:48 | 8, merge vào `staging` 06:02 |
+| Đã nâng | `wrangler` 4.166.0 → 4.171.0 (kéo `ws` 8.21.0 → 8.23.1) | `hono` 4.6.14 → 4.13.16, `react-router-dom` 6.28.0 → 6.30.6, `vite` 5.4.11 → 5.4.21 |
+| `npm audit` trước → sau | 3 high → 0 (133 package) | 12 package (1 critical, 9 high, 2 moderate) → 10 (1, 6, 3), trên 249 package |
+| Theo từng advisory | 1 advisory, đã sửa | 110 cặp package–advisory: 60 đã sửa, 50 chưa sửa |
+| Phần chạy trên production | Không có: chỉ dùng lúc phát triển và deploy | Có: `hono` (Worker) và `react-router` (bundle) |
+
+- **Phần chưa sửa của on-thi-lai-xe**, mỗi cái cần major version mới hoặc package mới, nên agent để nguyên và liệt
+  kê: `react-router` 7 (4 advisory); `vite` 6 (9 advisory, có một cái critical là GHSA-p4f5-76q4-ffq7, chỉ ảnh hưởng
+  khi dev server mở ra mạng); `esbuild` dưới `vite` và `tsx`; và chuỗi `wrangler` 4.83.0 (`miniflare` 4 kèm `undici`,
+  `ws`, `sharp`; bản vá là `wrangler` từ 4.176.0 với `miniflare` 5). Developer agent chọn `react-router-dom` 6.30.6
+  thay vì 6.30.4 như story gợi ý, vì 6.30.4 kéo theo một advisory mới; reviewer và PM agent kiểm lại lý do này.
+- **Sai của agent vận hành:** lần quét sơ bộ ở máy đã báo chủ dự án rằng mọi thứ đều vá được trong cùng major
+  version. `fixAvailable` của `npm audit` che việc một dependency phải lên major mới. Run thật cho thấy 50 trên 110
+  cặp không vá được theo quy tắc của lịch.
+- **Phát hiện về platform và về lịch:**
+  1. Bước acceptance review của PM agent không đọc được mô tả của pull request (repo riêng tư, không có `gh`, API
+     từ chối). Một acceptance criterion về mô tả đó làm OTLX-27 mất một lượt làm lại, khoảng 2,59 USD. Chưa sửa
+     trong platform.
+  2. Bảng mỗi advisory một dòng (110 dòng) chiếm phần lớn chi phí của developer.
+  3. Còn 50 advisory mà quy tắc không cho sửa, nên đêm nào lịch cũng sẽ mở một run vô ích.
+  Với điểm 2 và 3, mô tả của hai lịch đã đổi lúc khoảng 06:10 UTC: có phát hiện nhưng không cái nào sửa được theo
+  quy tắc thì comment danh sách rồi decline; báo cáo mỗi package một dòng, lưu thêm thành review file, kèm kết quả
+  JSON của phép quét trước và sau. Đường "không có gì, PM agent decline" vẫn chưa thấy trên run thật.
+- **Bộ công cụ quét** (chủ dự án muốn open source, tự host, và để agent vận hành chọn): OSV-Scanner cho dependency,
+  Semgrep Community Edition cho code, gitleaks cho secret. Chưa dùng SonarQube (linter và type check trong CI lo
+  phần đó), không dùng Trivy và Renovate. Mỗi dự án một work item, giao lúc khoảng 06:07 và 06:10 UTC: OF-39 và
+  OTLX-31. Nội dung: một lệnh chạy cả ba và cho một báo cáo; bước cài trong setup của environment với version cố
+  định và checksum; rule của Semgrep ghim theo một commit, giữ trong cache, không chép vào repo; phép tự thử với
+  phát hiện cài sẵn; không bao giờ hiện giá trị của secret; không có danh sách bỏ qua. Sau khi merge: hai lịch đêm
+  chuyển sang gọi lệnh đó, và các host của công cụ vào `EGRESS_ALLOW` trước khi thử `enforce`.
+- **Tên gọi:** cụm lịch này là Continuous Maintenance, đứng cạnh CI và CD, gồm bốn nhóm Security, Freshness, Code
+  health, Release readiness. Đã viết vào bộ philosophy của aipf-sdlc (`45c16d4`, `ac566cb`): lý do 13 của tài liệu
+  01 và việc 19 của tài liệu 02. Không có tài liệu 03: bản nháp đã bỏ sau câu hỏi của chủ dự án.
+- **Chi phí của ngày 2026-12-20** theo ước tính của CLI, tới trước OF-39 và OTLX-31: 18,08 + 8,31 + 3,73 = 30,12 USD.
+  Budget tháng của open-font: 43,63 trên 100 USD lúc 06:05 UTC.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -880,10 +935,16 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 27. **UAT của OF-21 và OF-24 (2026-12-19, mục 3):** cả hai đang ở staging và chờ chủ dự án nghiệm thu trên console.
     OF-24 đứng trên mã của OF-21, nên Revert OF-21 thì OF-24 phải làm lại. Developer agent của hai dự án đang chạy
     `claude-opus-5-5`; đổi lại bằng `providers/cloudflare/aipf.sh agents developer claude-sonnet-5-5`.
-28. **Sau đợt 2026-12-20 (mục 3, "Sáu nâng cấp và năm thử nghiệm"):** nghiệm thu UAT của OTLX-21 (đã kiểm, chưa
-    approve); quyết định `.github/workflows/` có thuộc về người duyệt không (`RISK_PATHS`, hoặc mặc định của sản
+28. **Sau đợt 2026-12-20 (mục 3, "Sáu nâng cấp và năm thử nghiệm"):** UAT của OTLX-21 đã approve theo lời chủ dự
+    án (2026-12-20); còn lại: quyết định `.github/workflows/` có thuộc về người duyệt không (`RISK_PATHS`, hoặc mặc định của sản
     phẩm); release production cho các thay đổi đang chờ trên `staging`; 1199 link tới ảnh scan chưa từng có trong
     repo on-thi-lai-xe; có thêm schedule đêm đọc thông báo vá bảo mật không; bật branch protection cho `main` và `staging` của hai repo; xác nhận hai điểm readiness
     (`aipf.sh readiness confirm staging-data|product-owner`); nhập baseline trước AIPF (`aipf.sh baseline`); quyết
     định có đưa các role về `claude-sonnet-5-5` không; và schedule chạy đêm `c133cf7b` trên `aipf-otlx` (tắt bằng
     `aipf schedule off c133cf7b --project aipf-otlx`).
+29. **Sau đợt Continuous Maintenance (2026-12-20, mục 3):** nghiệm thu UAT của OTLX-27 và OF-36 (bản vá
+    dependency), rồi của OF-39 và OTLX-31 (bộ công cụ quét) khi chúng tới staging; quyết định các bản vá cần major
+    mới của on-thi-lai-xe (`vite` 6, `react-router` 7, `wrangler` với `miniflare` 5, `tsx` với `esbuild` 0.25) có
+    thành work item không; bật cảnh báo vulnerability của nơi giữ code; chọn các lịch khác muốn thêm (nâng
+    dependency hằng tuần, report release hằng tuần, quét secret, sức khoẻ test, tài liệu lệch với code); và có sửa
+    platform để bước acceptance review đọc được mô tả của pull request không.
