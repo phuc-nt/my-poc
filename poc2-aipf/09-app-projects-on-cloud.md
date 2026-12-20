@@ -655,6 +655,56 @@ cache vào `./font all` và cho máy kiểm danh sách module dùng chung (hai c
   phép kiểm tương tự; module nạp bằng `importlib` theo tên không bị bắt. OF-24 đứng trên mã của OF-21. UAT chờ chủ
   dự án.
 
+### Sáu nâng cấp và năm thử nghiệm từ hai tài liệu philosophy (2026-12-20, aipf-sdlc `fde40d2` đến `b69fde9`)
+
+Chủ dự án yêu cầu ghi các đề xuất vào backlog, làm tất cả, và chạy kiểm chứng bằng Claude Code với Opus. Vì vậy
+trong đợt này cả năm role của hai dự án chạy `claude-opus-5-5`, và budget của `open-font` là 100 USD một tháng.
+
+- **Sáu nâng cấp** (các mục O1, O7, O10, O11, O12, O13 của `docs/organisation-backlog.md`), CI xanh, đã deploy
+  lên `aipf-of`, `aipf-otlx` và `aipf-console`:
+  - **Egress của sandbox** (`EGRESS=off|log|enforce`). Chế độ `log` chạy một ngày trên run thật: `on-thi-lai-xe`
+    gọi 5 host từ 32 container, 3 host chưa có trong danh sách (`workers.cloudflare.com`, `api.github.com`,
+    `github.com`); `open-font` gọi 3 host từ 8 container, đều có trong danh sách. Không run nào hỏng.
+    `enforce` chưa thử.
+  - **Duyệt theo mức rủi ro:** PR đụng migration, authentication, secrets hoặc infrastructure thì chuyển cho
+    người duyệt. Chưa có PR thật nào thuộc lớp rủi ro đi qua.
+  - **Insights:** lý do run không qua lượt đầu, lead time tách ba phần, baseline theo dự án. Chưa nhập baseline.
+  - **Readiness check và credential inventory** (`aipf.sh readiness`, `aipf.sh credentials`).
+- **Insights trên dữ liệu thật, 7 ngày:**
+
+| Dự án | Run | Thành công | Xong ngay lượt đầu | Chi phí một run xong | Lead time median | Agent làm | Chờ người | Còn lại |
+|---|---|---|---|---|---|---|---|---|
+| `aipf-of` | 12 | 78% | 57% | 3,04 USD | 2,1 giờ | 6% | 90% | 4% |
+| `aipf-otlx` | 5 | 100% | 50% | 1,78 USD | 10,2 giờ | 1% | 98% | 1% |
+
+  Ở `aipf-of`, 7 run không qua lượt đầu: 3 bị reviewer trả lại, 1 do build hoặc check lỗi, 3 thuộc nhóm khác.
+- **T1, campaign trên hai dự án** (kiểm link Markdown của repo, hai wave): cả hai run tới UAT ngay lượt đầu.
+  OF-33 mất 32 phút 26 giây, 4,08 USD, trong đó khoảng 14 phút là deploy staging; OTLX-20 mất 18 phút 24 giây,
+  3,73 USD.
+- **T2, schedule chạy đêm** trên `aipf-otlx` (01:00 giờ Việt Nam, dừng giao khi có 5 run đang mở): lần chạy đầu
+  là 2026-12-20 18:00 UTC; đọc kết quả sau một tuần.
+- **T3, cùng ba việc nhỏ giao cho platform và làm trong một session ở máy** (Opus 5.5 ở cả hai bên):
+
+| Việc | Platform, từ lúc giao tới UAT | Ước tính | Session ở máy | Ước tính |
+|---|---|---|---|---|
+| Unit test cho một hàm (OTLX-8) | 13 phút 14 giây, qua lượt đầu | 3,01 USD | 142 giây | 0,76 USD |
+| README (OTLX-10) | 17 phút 17 giây, một lần reviewer trả lại | 3,24 USD | 63 giây | 0,43 USD |
+| Một hàm format nhỏ (OTLX-11) | 13 phút 02 giây, qua lượt đầu | 1,78 USD | 29 giây | 0,20 USD |
+
+  Với việc cỡ này, platform tốn khoảng 6 lần chi phí và 6 đến 27 lần thời gian (ước tính theo giá niêm yết;
+  subscription không tính theo token). Đổi lại có review, staging, UAT và dấu vết. Một lần đo được giá trị đó:
+  reviewer của platform trả lại README vì mô tả sai đường lên production (ghi là PR vào `main` trước, staging
+  sau); bản README làm ở máy có đúng lỗi đó và không ai bắt.
+- **T4, một reviewer độc lập đọc lại 14 PR mà platform đã merge:** 0 lỗi mức cao, 1 mức trung bình (một câu trong
+  `site/site.json` của `open-font` còn ghi số cũ), 12 mức thấp.
+- **T5, readiness check trên hai repo thật:** mỗi dự án 4 đạt, 2 không đạt, 2 chờ người xác nhận. Không đạt: CI
+  không chạy trên pull request (mỗi repo chỉ có `deploy.yml` chạy tay), và `main`, `staging` không được bảo vệ.
+  Để đóng điểm CI, OTLX-21 đã được giao; PM agent của nó hỏi có được phép thêm workflow CI trong run này không,
+  và run đang chờ chủ dự án trả lời.
+- **Chi phí của đợt kiểm chứng** theo ước tính của CLI: T3 8,03 USD, T1 7,81 USD, OTLX-21 0,18 USD, tổng 16,02 USD;
+  nhánh ở máy của T3 thêm 1,39 USD. Cloudflare từ 2026-12-01 đến 20 theo giá niêm yết, trước allowance: `aipf-otlx`
+  0,52 USD, `aipf-of` 2,66 USD.
+
 ## 4. Vận hành
 
 Các lệnh dưới đây là của `providers/cloudflare/aipf.sh` trong repo sản phẩm. Chọn deployment bằng
@@ -813,3 +863,9 @@ Cách thứ hai, cho người quen Claude Code: làm việc trên claude.ai như
 27. **UAT của OF-21 và OF-24 (2026-12-19, mục 3):** cả hai đang ở staging và chờ chủ dự án nghiệm thu trên console.
     OF-24 đứng trên mã của OF-21, nên Revert OF-21 thì OF-24 phải làm lại. Developer agent của hai dự án đang chạy
     `claude-opus-5-5`; đổi lại bằng `providers/cloudflare/aipf.sh agents developer claude-sonnet-5-5`.
+28. **Sau đợt 2026-12-20 (mục 3, "Sáu nâng cấp và năm thử nghiệm"):** nghiệm thu UAT của OTLX-8, OTLX-10, OTLX-11,
+    OTLX-20 và OF-33; trả lời câu hỏi của PM agent trong OTLX-21 (cho phép agent thêm workflow CI hay không); bật
+    branch protection cho `main` và `staging` của hai repo; xác nhận hai điểm readiness
+    (`aipf.sh readiness confirm staging-data|product-owner`); nhập baseline trước AIPF (`aipf.sh baseline`); quyết
+    định có đưa các role về `claude-sonnet-5-5` không; và schedule chạy đêm `c133cf7b` trên `aipf-otlx` (tắt bằng
+    `aipf schedule off c133cf7b --project aipf-otlx`).
